@@ -23,6 +23,8 @@
     --ok-bg: rgb(74 222 128 / .14);
     --warn-text: #FBBF24;
     --warn-bg: rgb(251 191 36 / .14);
+    --short-text: #FBBF24;
+    --short-bg: rgb(251 191 36 / .14);
     --danger-text: #FCA5A5;
     --danger: #DC2626;
     --danger-on: #FFFFFF;
@@ -44,6 +46,8 @@
     --ok-bg: #E7F6EC;
     --warn-text: #B45309;
     --warn-bg: #FDF0DD;
+    --short-text: #B45309;
+    --short-bg: #FDF0DD;
     --danger-text: #B91C1C;
     --danger: #DC2626;
     --danger-on: #FFFFFF;
@@ -351,6 +355,10 @@
   .badge-buying { color: var(--ok-text); background: var(--ok-bg); }
   .badge-pending { color: var(--quiet); }
   .badge-paper { color: var(--warn-text); background: var(--warn-bg); }
+  .badge-short { color: var(--short-text); background: var(--short-bg); }
+  .trade-row.is-shorting { background: var(--short-bg); box-shadow: inset 0 0 0 1px rgb(251 191 36 / .35); }
+  .trade-row.is-shorting .badge-short { background: var(--card); }
+  :root[data-theme="light"] .trade-row.is-shorting { background: #FEF5E7; box-shadow: inset 0 0 0 1px rgb(180 83 9 / .25); }
   .trade-top .chev { margin-left: auto; color: var(--faint); width: 16px; height: 16px; }
   .trade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 10px; }
   .trade-grid.trade-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
@@ -512,6 +520,56 @@
   .sync-steps { margin: 12px 2px 0; padding-left: 18px; font-size: 12px; line-height: 1.55; color: var(--quiet); }
   .sync-steps li + li { margin-top: 3px; }
   .section-divider { margin: 16px 0 12px; padding-top: 14px; border-top: 1px solid var(--fill); }
+
+  /* waiting / paused status pill */
+  .status-pill[data-state="idle"] { color: var(--warn-text); background: var(--warn-bg); }
+  .status-pill[data-state="idle"]::before { background: var(--warn-text); }
+  .status-pill[data-state="paused"] { color: var(--quiet); background: var(--fill); }
+  .status-pill[data-state="paused"]::before { background: var(--quiet); }
+
+  /* 전략 설정 및 실행 (진행 중 탭) */
+  .badge-run { color: var(--ok-text); background: var(--ok-bg); }
+  .badge-paused { color: var(--warn-text); background: var(--warn-bg); }
+  .strategy-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+  .strategy-actions .btn { width: 100%; min-height: 48px; font-size: 14.5px; }
+  .cfg-form { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+  .cfg-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .cfg-label { font-size: 12.5px; font-weight: 600; color: var(--quiet); padding-left: 2px; }
+  .cfg-field input[type="text"],
+  .cfg-field input[type="number"],
+  .cfg-field input[type="password"] {
+    width: 100%; min-width: 0; height: 46px; border: 0; border-radius: 12px;
+    background: var(--fill); color: var(--text); font-size: 15px; font-weight: 600;
+    padding: 0 12px; font-variant-numeric: tabular-nums;
+  }
+  .cfg-field input::placeholder { color: var(--faint); font-weight: 400; font-size: 12.5px; }
+  .cfg-hint { font-size: 11.5px; color: var(--quiet); padding-left: 2px; }
+  .cfg-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .cfg-row .cfg-field input { padding: 0 8px; text-align: center; }
+  .cfg-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cfg-seg-opt {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    min-height: 44px; border-radius: 12px; background: var(--fill); color: var(--quiet);
+    font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; padding: 4px 6px;
+  }
+  .cfg-seg-opt.is-on { background: var(--key); color: var(--on-key); }
+  .cfg-seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .cfg-preview {
+    background: var(--fill); border-radius: 14px; padding: 12px 14px;
+    font-size: 12.5px; line-height: 1.55; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  }
+  .cfg-preview .k { font-size: 11.5px; color: var(--quiet); }
+  .cfg-preview .big { font-size: 17px; font-weight: 800; }
+  .cfg-preview .lines { font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+  .cfg-warn { font-size: 12px; font-weight: 600; color: var(--warn-text); line-height: 1.45; }
+  .cfg-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--quiet); min-height: 32px; cursor: pointer; }
+  .cfg-check input { width: 18px; height: 18px; accent-color: var(--key); flex: none; }
+  .cfg-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+  .cfg-actions .btn { min-height: 48px; padding: 0 10px; }
+  .cfg-actions .btn.primary { grid-column: 1 / -1; }
+  .cfg-actions .btn-cancel { grid-column: 1 / -1; }
+  .cfg-actions.has-pause .btn-cancel { grid-column: auto; }
+  .btn:disabled { opacity: .55; cursor: default; }
 </style>
 </head>
 <body>
@@ -660,7 +718,7 @@
       <section class="card" aria-label="전략 설정 요약">
         <div class="card-head">
           <h2 class="card-title">전략 설정</h2>
-          <span class="quiet small">읽기 전용</span>
+          <span class="quiet small">변경은 [진행 중] 탭에서</span>
         </div>
         <div class="kv-list" id="statusStrategy"></div>
       </section>
@@ -668,6 +726,19 @@
 
     <!-- ② 진행 중 -->
     <section class="pane" id="paneActive" aria-label="진행 중" hidden>
+      <section class="card" aria-label="전략 설정 및 실행">
+        <div class="card-head">
+          <h2 class="card-title">전략 설정 및 실행</h2>
+          <span class="badge" id="strategyBadge">대기 중</span>
+        </div>
+        <div class="kv-list" id="strategySummary"></div>
+        <div class="strategy-actions">
+          <button type="button" class="btn primary" id="openStrategyBtn">⚙️ 전략 설정 및 실행</button>
+          <button type="button" class="btn subtle" id="quickPauseBtn" hidden>일시정지</button>
+        </div>
+        <p class="form-note" id="strategyNote"></p>
+      </section>
+
       <section class="card" aria-label="보유 중 회차">
         <div class="card-head">
           <h2 class="card-title">보유 중 회차</h2>
@@ -726,7 +797,7 @@
         </div>
         <p class="sync-status" id="syncStatusText" data-state="off">아직 연결되지 않았어요.</p>
         <div class="sync-url-field">
-          <label for="syncUrl">Apps Script 웹 앱 주소 (현황 조회 전용)</label>
+          <label for="syncUrl">Apps Script 웹 앱 주소 (현황 조회 · 전략 설정)</label>
           <input id="syncUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
         </div>
         <div class="sync-actions">
@@ -742,12 +813,12 @@
           <li>[배포 → 새 배포 → 웹 앱] · 실행 계정: 나 · 액세스 권한: 모든 사용자 로 배포하고 …/exec 주소를 복사합니다.</li>
           <li>복사한 주소를 위 칸에 붙여넣고 [연결 및 불러오기]를 누릅니다.</li>
         </ol>
-        <p class="form-note">이 화면은 <b>현황 조회 전용</b>입니다. API 키·주문 기능은 없고, 매매 설정은 안드로이드 폰에서 도는 봇의 .env 파일에서 바꿉니다.</p>
+        <p class="form-note">이 화면에서 현황을 읽고, <b>[진행 중] 탭의 [⚙️ 전략 설정 및 실행]</b>으로 봇의 시드·분할·간격·모의/실전·실행/일시정지를 보낼 수 있습니다. 실행 인증 키(SYNC_SECRET)는 URL·링크에 남지 않고 요청 본문으로만 전송됩니다.</p>
       </section>
 
       <section class="card" aria-label="전략 설정">
         <div class="card-head">
-          <h2 class="card-title">전략 설정 (읽기 전용)</h2>
+          <h2 class="card-title">전략 설정 (현재 적용값)</h2>
         </div>
         <div class="kv-list" id="settingsStrategy"></div>
       </section>
@@ -757,7 +828,7 @@
           <h2 class="card-title">봇 정보</h2>
         </div>
         <div class="kv-list" id="settingsBot"></div>
-        <p class="form-note">이 페이지는 봇(Termux) → 구글 Apps Script → 이 화면 순서로 현황만 보여 줍니다. 비밀값(API 키·텔레그램 토큰·SYNC_SECRET)은 스냅샷에 담기지 않습니다.</p>
+        <p class="form-note">이 페이지는 봇(Termux) → 구글 Apps Script → 이 화면 순서로 현황을 보여 주고, [진행 중] 탭에서 보낸 전략 설정을 봇이 읽어 갑니다. 비밀값(API 키·텔레그램 토큰·SYNC_SECRET)은 스냅샷에 담기지 않습니다.</p>
       </section>
     </section>
   </main>
@@ -789,13 +860,23 @@
  *  · doPost : 봇이 보낸 민감정보 없는 스냅샷을 SYNC_SECRET 으로 확인한 뒤 state_json!A1 에 저장
  *             (한 셀 50,000자 제한 때문에 필요하면 오래된 완료 행부터 잘라 냄)
  *             사람이 보기 좋은 '진행중' · '완료' 탭을 다시 그립니다.
- *  · doGet  : state_json!A1 의 스냅샷을 JSON(또는 ?callback= JSONP)으로 돌려줍니다.
+ *             action='set_config' 이면 현황판 [진행 중] 탭에서 보낸 원격 전략 설정(시드·분할·간격·
+ *             기준가·모의/실전·실행/일시정지)을 검증해 state_json!A3 에 저장합니다(비밀값은 저장 안 함).
+ *  · doGet  : state_json!A1 의 스냅샷을 JSON(또는 ?callback= JSONP)으로 돌려줍니다. 응답에는 원격
+ *             전략 설정(config)도 함께 실립니다.
+ *             ?action=config 이면 원격 전략 설정만 { ok:true, config: ... } 로 돌려줍니다.
  *             ?action=ticker 이면 코인원 공개 시세를 대신 조회해 돌려줍니다.
  */
 
 var SPREADSHEET_ID = '';            // 비워 두면 이 스크립트가 붙어 있는 시트(확장 프로그램 → Apps Script)를 씁니다.
 
 var STATE_SHEET_NAME = 'state_json';
+var CONFIG_CELL = 'A3';             // 원격 전략 설정 JSON (SYNC_SECRET 같은 비밀값은 넣지 않습니다)
+var CONFIG_NOTE_CELL = 'A4';        // 사람이 보기 좋은 원격 설정 요약 한 줄
+var CONFIG_DEFAULTS = { seed_krw: 2500000, splits: 10, buy_step_krw: 3, sell_step_krw: 3, base_price: null, dry_run: true, auto_recenter: true, auto_short_on_full: true, short_rebuy_step_krw: null };
+var MIN_SEED_KRW = 10000;           // 시드 금액 최소값 (원)
+var MIN_ORDER_KRW = 5000;           // 코인원 최소 주문 금액 (원)
+var MAX_SPLITS = 50;
 var ACTIVE_SHEET_NAME = '진행중';
 var DONE_SHEET_NAME = '완료';
 var TICKER_URL = 'https://api.coinone.co.kr/public/v2/ticker_new/KRW/USDT';
@@ -818,13 +899,17 @@ function doGet(e) {
     }
     var book = getBook_();
     var sheet = ensureSheet_(book, STATE_SHEET_NAME);
+    var config = readConfig_(sheet);
+    if (action === 'config') {
+      return out_({ ok: true, config: config }, callback);
+    }
     var raw = String(sheet.getRange('A1').getValue() || '').trim();
     if (!raw) {
-      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true }, callback);
+      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true, config: config }, callback);
     }
     var snap = JSON.parse(raw);
     var updatedAt = snap && snap.generated_at ? snap.generated_at : null;
-    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt }, callback);
+    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt, config: config }, callback);
   } catch (err) {
     return out_({ ok: false, error: errorText_(err) }, callback);
   }
@@ -846,6 +931,19 @@ function doPost(e) {
     }
     if (!safeEqual_(String((payload && payload.secret) || ''), expected)) {
       return out_({ ok: false, error: 'unauthorized' }, '');
+    }
+    var action = String((payload && payload.action) || 'snapshot').toLowerCase();
+    if (action === 'set_config') {
+      // 현황판 [진행 중] 탭의 '전략 설정 및 실행' — SYNC_SECRET 인증을 통과한 요청만 저장합니다.
+      lock = LockService.getScriptLock();
+      try { lock.waitLock(20000); } catch (lockErr) { /* 잠금을 못 잡아도 저장은 시도합니다. */ }
+      var cfgBook = getBook_();
+      var cfgSheet = ensureSheet_(cfgBook, STATE_SHEET_NAME);
+      var existingCfg = readConfig_(cfgSheet);
+      var builtCfg = buildConfig_(payload, existingCfg);
+      cfgSheet.getRange(CONFIG_CELL).setNumberFormat('@').setValue(JSON.stringify(builtCfg));
+      cfgSheet.getRange(CONFIG_NOTE_CELL).setNumberFormat('@').setValue(configSummaryText_(builtCfg));
+      return out_({ ok: true, config: builtCfg }, '');
     }
     var snap = payload && payload.snapshot && typeof payload.snapshot === 'object' ? payload.snapshot : null;
     if (!snap) {
@@ -896,6 +994,167 @@ function setSyncSecret(value) {
   }
   PropertiesService.getScriptProperties().setProperty('SYNC_SECRET', String(value));
   return 'SYNC_SECRET 저장 완료';
+}
+
+/* ---------- 원격 전략 설정 (state_json!A3) ---------- */
+
+/** state_json!A3 의 원격 설정을 읽어 허용된 필드만 돌려줍니다. 없거나 깨졌으면 null. */
+function readConfig_(sheet) {
+  try {
+    var raw = String(sheet.getRange(CONFIG_CELL).getValue() || '').trim();
+    if (!raw) return null;
+    var obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object') return null;
+    return {
+      running: obj.running === true,
+      command: obj.running === true ? 'start' : 'pause',
+      seed_krw: num_(obj.seed_krw, 0),
+      splits: num_(obj.splits, 0),
+      buy_step_krw: num_(obj.buy_step_krw, 0),
+      sell_step_krw: num_(obj.sell_step_krw, 0),
+      base_price: (obj.base_price === null || obj.base_price === undefined || obj.base_price === '') ? null : num_(obj.base_price, 0),
+      dry_run: obj.dry_run !== false,
+      auto_recenter: obj.auto_recenter !== false,
+      auto_short_on_full: obj.auto_short_on_full !== false,
+      short_rebuy_step_krw: (obj.short_rebuy_step_krw === null || obj.short_rebuy_step_krw === undefined || obj.short_rebuy_step_krw === '') ? null : num_(obj.short_rebuy_step_krw, 0),
+      config_version: num_(obj.config_version, 0),
+      updated_at: obj.updated_at ? String(obj.updated_at) : null
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function toIntStrict_(v) {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+  var s = typeof v === 'string' ? v.replace(/[,\s]/g, '') : v;
+  if (s === '') return null;
+  var n = Number(s);
+  if (!isFinite(n) || Math.floor(n) !== n) return NaN;
+  return n;
+}
+
+function toBoolStrict_(v) {
+  if (typeof v === 'boolean') return v;
+  var s = String(v === null || v === undefined ? '' : v).trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'yes' || s === 'y' || s === 'on') return true;
+  if (s === 'false' || s === '0' || s === 'no' || s === 'n' || s === 'off') return false;
+  return null;
+}
+
+/** 보낸 설정을 검증해 저장할 설정 객체를 만듭니다. 잘못되면 Error 를 던집니다. */
+function buildConfig_(payload, existing) {
+  var p = (payload && typeof payload === 'object') ? payload : {};
+  var ex = (existing && typeof existing === 'object') ? existing : {};
+
+  var command = String(p.command || '').toLowerCase();
+  var running = null;
+  if (command === 'start') running = true;
+  else if (command === 'pause') running = false;
+  else if (typeof p.running === 'boolean') running = p.running;
+  else if (p.running === 'true' || p.running === 'false') running = (p.running === 'true');
+  if (running === null) {
+    throw new Error('running 또는 command(start/pause) 값이 필요합니다.');
+  }
+
+  function pickInt(key, label) {
+    var raw = p[key];
+    if (raw === undefined || raw === null || raw === '') raw = ex[key];
+    if (raw === undefined || raw === null || raw === '') raw = CONFIG_DEFAULTS[key];
+    var n = toIntStrict_(raw);
+    if (n === null || isNaN(n)) throw new Error(label + ' 값이 올바르지 않습니다.');
+    return n;
+  }
+
+  var seed = pickInt('seed_krw', '시드 금액');
+  if (seed < MIN_SEED_KRW) {
+    throw new Error('시드 금액은 ' + wonText_(MIN_SEED_KRW) + ' 이상이어야 합니다.');
+  }
+  var splits = pickInt('splits', '분할 횟수');
+  if (splits < 1 || splits > MAX_SPLITS) {
+    throw new Error('분할 횟수는 1~' + MAX_SPLITS + ' 사이여야 합니다.');
+  }
+  var buyStep = pickInt('buy_step_krw', '매수 간격');
+  if (buyStep < 1) throw new Error('매수 간격은 1원 이상이어야 합니다.');
+  var sellStep = pickInt('sell_step_krw', '매도 간격');
+  if (sellStep < 1) throw new Error('매도 간격은 1원 이상이어야 합니다.');
+  var roundKrw = Math.floor(seed / splits);
+  if (roundKrw < MIN_ORDER_KRW) {
+    throw new Error('회차당 주문 금액(' + wonText_(roundKrw) + ')이 코인원 최소 주문 금액(' + wonText_(MIN_ORDER_KRW) + ')보다 작습니다. 시드를 늘리거나 분할 횟수를 줄여 주세요.');
+  }
+
+  var baseRaw = p.base_price;
+  if (baseRaw === undefined) baseRaw = ex.base_price;
+  var basePrice = null;
+  if (baseRaw !== null && baseRaw !== undefined && String(baseRaw).trim() !== '') {
+    basePrice = toIntStrict_(baseRaw);
+    if (basePrice === null || isNaN(basePrice) || basePrice < 1) {
+      throw new Error('기준가 값이 올바르지 않습니다.');
+    }
+    if (basePrice - buyStep * splits < 1) {
+      throw new Error('기준가가 너무 낮아 마지막 매수선이 1원 미만이 됩니다. 기준가·매수 간격·분할 횟수를 확인하세요.');
+    }
+  }
+
+  var dryRaw = p.dry_run;
+  if (dryRaw === undefined || dryRaw === null || dryRaw === '') dryRaw = ex.dry_run;
+  if (dryRaw === undefined || dryRaw === null || dryRaw === '') dryRaw = CONFIG_DEFAULTS.dry_run;
+  var dryRun = toBoolStrict_(dryRaw);
+  if (dryRun === null) throw new Error('거래 모드 값이 올바르지 않습니다.');
+
+  var recenterRaw = p.auto_recenter;
+  if (recenterRaw === undefined || recenterRaw === null || recenterRaw === '') recenterRaw = ex.auto_recenter;
+  if (recenterRaw === undefined || recenterRaw === null || recenterRaw === '') recenterRaw = CONFIG_DEFAULTS.auto_recenter;
+  var autoRecenter = toBoolStrict_(recenterRaw);
+  if (autoRecenter === null) throw new Error('자동 기준가 상향(auto_recenter) 값이 올바르지 않습니다.');
+
+  var autoShortRaw = p.auto_short_on_full;
+  if (autoShortRaw === undefined || autoShortRaw === null || autoShortRaw === '') autoShortRaw = ex.auto_short_on_full;
+  if (autoShortRaw === undefined || autoShortRaw === null || autoShortRaw === '') autoShortRaw = CONFIG_DEFAULTS.auto_short_on_full;
+  var autoShort = toBoolStrict_(autoShortRaw);
+  if (autoShort === null) throw new Error('자동 공매도(auto_short_on_full) 값이 올바르지 않습니다.');
+
+  var shortStepRaw = p.short_rebuy_step_krw;
+  if (shortStepRaw === undefined) shortStepRaw = ex.short_rebuy_step_krw;
+  var shortStep = null;
+  if (shortStepRaw !== null && shortStepRaw !== undefined && String(shortStepRaw).trim() !== '') {
+    shortStep = toIntStrict_(shortStepRaw);
+    if (shortStep === null || isNaN(shortStep) || shortStep < 1) {
+      throw new Error('공매도 재매수 간격은 1원 이상의 정수여야 합니다.');
+    }
+  }
+
+  var prevVer = Number(ex.config_version);
+  if (!isFinite(prevVer) || prevVer < 0) prevVer = 0;
+  var version = Math.max(prevVer + 1, Date.now());
+
+  return {
+    running: running,
+    command: running ? 'start' : 'pause',
+    seed_krw: seed,
+    splits: splits,
+    buy_step_krw: buyStep,
+    sell_step_krw: sellStep,
+    base_price: basePrice,
+    dry_run: dryRun,
+    auto_recenter: autoRecenter,
+    auto_short_on_full: autoShort,
+    short_rebuy_step_krw: shortStep,
+    config_version: version,
+    updated_at: new Date().toISOString()
+  };
+}
+
+function configSummaryText_(cfg) {
+  return '원격 전략 설정: ' + (cfg.running ? '실행 중' : '일시정지') +
+    ' · 시드 ' + wonText_(cfg.seed_krw) + ' · ' + cfg.splits + '분할 · 회차 ' + wonText_(Math.floor(cfg.seed_krw / cfg.splits)) +
+    ' · 매수 ' + cfg.buy_step_krw + '원 / 매도 ' + cfg.sell_step_krw + '원' +
+    ' · 기준가 ' + (cfg.base_price ? wonText_(cfg.base_price) : '자동(현재가)') +
+    ' · ' + (cfg.dry_run ? '모의(DRY-RUN)' : '실전 주문') +
+    ' · 자동 기준가 상향 ' + (cfg.auto_recenter ? 'ON' : 'OFF') +
+    ' · 자동 공매도 ' + (cfg.auto_short_on_full ? 'ON' : 'OFF') +
+    (cfg.short_rebuy_step_krw ? ' (재매수 간격 ' + cfg.short_rebuy_step_krw + '원)' : ' (재매수 간격=매수 간격)') +
+    ' · v' + cfg.config_version + ' · ' + isoToKstText_(cfg.updated_at);
 }
 
 /* ---------- 공통 도우미 ---------- */
@@ -1220,11 +1479,13 @@ function renderDoneTab_(book, snap) {
   var THEME_KEY = 'cu7_theme';
   var SYNC_URL_KEY = 'cu7_sync_url';
   var SYNC_LAST_KEY = 'cu7_sync_last';
+  var SECRET_KEY = 'cu7_sync_secret';   // '이 기기 브라우저에만 기억' — 이 브라우저의 localStorage 에만 저장(URL·링크에 절대 넣지 않음)
   var TAB_SESSION_KEY = 'cu7_tab';
   var REFRESH_MS = 20000;
 
   var state = { tab: 'status', doneFrom: '', doneTo: '' };
   var snap = null;        // 현재 표시 중인 스냅샷 (실제 또는 데모)
+  var remoteConfig = null; // Apps Script doGet 응답의 원격 전략 설정(config)
   var isDemo = false;
   var liveTicker = null;  // {price,best_bid,best_ask,ts} — Apps Script 프록시가 조회한 코인원 실시간 시세
   var tickerSource = '';  // 'coinone' | 'bot' | ''
@@ -1315,6 +1576,8 @@ function renderDoneTab_(book, snap) {
     var staleAfter = Math.max(120, poll * 4);
     if (snap.status === 'ip_blocked') return { key: 'danger', label: 'IP 차단(오류 10)' };
     if (age > staleAfter) return { key: 'stale', label: '오프라인/오래됨' };
+    if (snap.status === 'waiting_config') return { key: 'idle', label: '대기 중(실행 전)' };
+    if (snap.status === 'paused') return { key: 'paused', label: '일시정지됨' };
     if (isDryMode()) return { key: 'dry', label: '모의주문(DRY-RUN)' };
     if (snap.status === 'running') return { key: 'ok', label: '정상 작동' };
     if (snap.status === 'error') return { key: 'danger', label: '오류' };
@@ -1369,6 +1632,7 @@ function renderDoneTab_(book, snap) {
     var actives = Array.isArray(s.active) ? s.active : [];
     var qty = 0, cost = 0, buyValue = 0;
     actives.forEach(function (a) {
+      if (a.short) return;  // 공매도 진행중 행은 보유 평가에서 제외
       var q = num(a.qty);
       qty += q;
       cost += num(a.cost_krw);
@@ -1466,8 +1730,10 @@ function renderDoneTab_(book, snap) {
     $('heroUsdtSub').textContent = '평가 ' + fmtWon(sum.qty * sum.price) +
       (num(acc.usdt_locked) > 0 ? ' · 매도 주문 중 ' + fmtNum(acc.usdt_locked, 4) : '');
 
-    $('heroActive').textContent = (s && s.active ? s.active.length : 0) + '회차';
-    $('heroActiveSub').textContent = '대기 ' + sum.pending.length + '건 · 회차당 ' + fmtWon(sum.roundWon);
+    var longCount = (s && Array.isArray(s.active)) ? s.active.filter(function (a) { return !a.short; }).length : 0;
+    var shortCount = (s && Array.isArray(s.active)) ? s.active.filter(function (a) { return !!a.short; }).length : 0;
+    $('heroActive').textContent = (longCount + shortCount) + '회차';
+    $('heroActiveSub').textContent = '대기 ' + sum.pending.length + '건' + (shortCount ? ' · 공매도 ' + shortCount + '건' : '') + ' · 회차당 ' + fmtWon(sum.roundWon);
 
     $('heroAvg').textContent = sum.avg > 0 ? fmtInt(sum.avg) + '원' : '—';
     $('heroAvgSub').textContent = '총 매입 ' + fmtWon(sum.cost);
@@ -1510,7 +1776,8 @@ function renderDoneTab_(book, snap) {
       kv('매수 간격 / 매도 간격', fmtNum(strat.buy_step_krw, 0) + '원 / +' + fmtNum(strat.sell_step_krw, 0) + '원'),
       kv('기준가', fmtWon(strat.base_price)),
       kv('매수선 범위', levels.length ? fmtInt(firstLevel) + '원 ~ ' + fmtInt(lastLevel) + '원' : '—'),
-      kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%')
+      kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
+      kv('자동 기능', (strat.auto_recenter === false ? '기준가 상향 꺼짐' : '기준가 상향 켜짐') + ' · ' + (strat.auto_short_on_full === false ? '공매도 꺼짐' : '공매도 켜짐'))
     ].join('');
   }
   var snapUpdatedAtTextValue = null;
@@ -1555,6 +1822,86 @@ function renderDoneTab_(book, snap) {
     $('doneSub').textContent = '완료 ' + st.count + '건' + (isDryMode() ? ' (모의)' : '');
   }
 
+  /* ---------- 원격 전략 설정 상태 (진행 중 탭 카드) ---------- */
+  function remoteConfigApplied() {
+    if (!remoteConfig) return false;
+    if (snap && snap.remote && snap.remote.config_version !== null && snap.remote.config_version !== undefined) {
+      return num(snap.remote.config_version) === num(remoteConfig.config_version);
+    }
+    var st = snap && snap.status;
+    return st === 'dry_run' || st === 'running' || st === 'ip_blocked';
+  }
+  function strategyBadgeInfo() {
+    var cfg = remoteConfig;
+    var st = snap ? String(snap.status || '') : '';
+    if (!sync.url) return { cls: 'badge', text: '연결 전 (데모)' };
+    if (!cfg) return { cls: 'badge badge-pending', text: '설정 없음 · 실행 전' };
+    if (cfg.running) {
+      if (remoteConfigApplied()) {
+        return { cls: 'badge badge-run', text: '실행 중 · ' + (cfg.dry_run ? '모의' : '실전') };
+      }
+      return { cls: 'badge badge-paused', text: '실행 요청됨 · 적용 대기' };
+    }
+    if (remoteConfigApplied()) return { cls: 'badge badge-paused', text: '일시정지됨' };
+    if (st === 'paused' || st === 'waiting_config') return { cls: 'badge badge-paused', text: '실행 전 대기' };
+    return { cls: 'badge badge-paused', text: '일시정지 요청 · 적용 대기' };
+  }
+  function renderStrategyControl() {
+    var badgeEl = $('strategyBadge');
+    if (!badgeEl) return;
+    var cfg = remoteConfig;
+    var st = snap ? String(snap.status || '') : '';
+    var pinfo = strategyBadgeInfo();
+    badgeEl.textContent = pinfo.text;
+    badgeEl.className = pinfo.cls;
+
+    var summaryEl = $('strategySummary');
+    var noteEl = $('strategyNote');
+    var quickPause = $('quickPauseBtn');
+    var running = !!(cfg && cfg.running);
+    var applied = remoteConfigApplied();
+    if (!cfg) {
+      summaryEl.innerHTML = '<div class="empty">' + (isDemo
+        ? '데모 미리보기라 아직 원격 설정이 없어요.'
+        : '아직 보낸 전략 설정이 없어요.<br>아래 버튼으로 시드·분할·간격을 정하고 실행을 시작하세요.') + '</div>';
+    } else {
+      var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
+      summaryEl.innerHTML = [
+        kv('실행 상태', running ? (applied ? '실행 중' : '실행 요청됨 (봇 적용 대기)') : (applied ? '일시정지됨' : '일시정지 요청됨 (봇 적용 대기)')),
+        kv('시드 금액', fmtWon(cfg.seed_krw)),
+        kv('분할 · 회차 금액', fmtInt(cfg.splits) + '분할 · 회차당 ' + fmtWon(roundWon)),
+        kv('매수 / 매도 간격', fmtNum(cfg.buy_step_krw, 0) + '원 / +' + fmtNum(cfg.sell_step_krw, 0) + '원'),
+        kv('기준가', cfg.base_price ? fmtWon(cfg.base_price) : '현재가 자동'),
+        kv('거래 모드', cfg.dry_run ? '모의주문 (DRY-RUN)' : '실전 주문'),
+        kv('자동 기능', (cfg.auto_recenter !== false ? '기준가 상향 켜짐' : '기준가 상향 꺼짐') + ' · ' +
+          (cfg.auto_short_on_full !== false ? '공매도 켜짐' : '공매도 꺼짐') +
+          ' (재매수 간격 ' + fmtNum(cfg.short_rebuy_step_krw || cfg.buy_step_krw, 0) + '원)'),
+        kv('설정 시각', cfg.updated_at ? fmtDateTime(cfg.updated_at) : '—')
+      ].join('');
+    }
+    quickPause.hidden = !(running && !!sync.url);
+    var note;
+    if (!sync.url) {
+      note = '데모 미리보기예요. [설정] 탭에서 구글 시트 현황 서버(Apps Script)를 먼저 연결하면 여기서 전략을 바꿔 실행할 수 있어요.';
+    } else if (!cfg) {
+      note = '봇은 실행 전 대기 중이에요. [⚙️ 전략 설정 및 실행]을 누르면 실행 인증 키를 넣고 바로 거래를 시작할 수 있어요.';
+    } else if (running) {
+      if (applied) {
+        note = cfg.dry_run
+          ? '모의주문(DRY-RUN)으로 실행 중이에요. 실제 주문은 나가지 않아요.'
+          : '실전 주문으로 실행 중이에요.';
+        if (st === 'ip_blocked') note += ' (코인원 IP 차단 상태 — [현황] 탭 안내 확인)';
+      } else {
+        note = '실행 요청을 보냈어요. 봇이 다음 확인 때 적용해서 거래를 시작해요.';
+      }
+    } else if (applied || st === 'paused') {
+      note = '일시정지 상태예요 — 새 주문을 내지 않아요. [⚙️ 전략 설정 및 실행]에서 [실행 시작]을 누르면 재개해요.';
+    } else {
+      note = '일시정지 요청을 보냈어요. 봇이 다음 확인 때 멈춰요.';
+    }
+    noteEl.textContent = note;
+  }
+
   /* ---------- 렌더: 진행 중 ---------- */
   function nextLevelAfter(round) {
     if (!snap || !Array.isArray(snap.slots)) return null;
@@ -1564,7 +1911,40 @@ function renderDoneTab_(book, snap) {
     }
     return null;
   }
+  function shortAdjHtml(shortTotal, shortCount) {
+    var st = num(shortTotal);
+    if (!(num(shortCount) > 0) && st === 0) return '';
+    var txt = st > 0 ? '−' + fmtInt(st) + '원' : st < 0 ? '+' + fmtInt(-st) + '원' : '0원';
+    return ' <span class="quiet small">(' + txt + ')</span>';
+  }
+  /* fx-ledger 공매도 진행중 행과 같은 구성: 노란 배지 + 예상 환차익 */
+  function shortRowHtml(a) {
+    var sp = num(a.short_sell_price);
+    var target = num(a.short_rebuy_target);
+    var qty = num(a.short_qty || a.qty);
+    var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
+    var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * qty;
+    var selling = a.short_state === 'short_selling';
+    return '<button type="button" class="trade-row is-shorting" data-kind="active" data-round="' + esc(a.round) + '">' +
+      '<div class="trade-top"><span class="trade-date">' + esc(a.round) + '회차</span>' +
+        '<span class="badges"><span class="badge badge-short">공매도 진행중</span>' +
+        (num(a.cycle) > 0 ? '<span class="badge">' + (num(a.cycle) + 1) + '번째 사이클</span>' : '') + '</span>' +
+        '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
+      '</div>' +
+      '<div class="trade-grid trade-grid-3">' +
+        '<span class="trade-cell"><span class="k">목표 재매수가</span><span class="v">' + fmtInt(target) + '원</span>' +
+          '<span class="small quiet">공매도 매도가 ' + fmtInt(sp) + '원</span></span>' +
+        '<span class="trade-cell"><span class="k">공매도 수량</span><span class="v">' + fmtNum(qty, 8) + '<span class="small"> USDT</span></span>' +
+          '<span class="small quiet">' + (selling ? '매도 주문 체결 대기' : '재매수 주문 대기') + '</span></span>' +
+        '<span class="trade-cell trade-cell-target">' +
+          '<span class="target-line"><span class="k">예상 환차익</span><span class="v ' + pnlClass(est) + '">' + fmtSignedWon(est) + '</span></span>' +
+          '<span class="target-line"><span class="k">1 USDT당</span><span class="v ' + pnlClass(per) + '">' + (per >= 0 ? '+' : '') + fmtInt(per) + '원</span></span>' +
+        '</span>' +
+      '</div>' +
+    '</button>';
+  }
   function activeRowHtml(a) {
+    if (a.short) return shortRowHtml(a);
     var price = currentPrice();
     var qty = num(a.qty);
     var value = qty * price;
@@ -1572,14 +1952,16 @@ function renderDoneTab_(book, snap) {
     var pnl = value - cost;
     var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
     var nextBuy = nextLevelAfter(a.round);
+    var buyPriceHtml = fmtInt(a.buy_price) + '원' + shortAdjHtml(a.short_total, a.short_count);
     return '<button type="button" class="trade-row" data-kind="active" data-round="' + esc(a.round) + '">' +
       '<div class="trade-top"><span class="trade-date">' + esc(a.round) + '회차</span>' +
         '<span class="badges"><span class="badge badge-hold">보유 · 매도 대기</span>' +
+        (num(a.short_count) > 0 ? '<span class="badge badge-short">공매도</span>' : '') +
         (num(a.cycle) > 0 ? '<span class="badge">' + (num(a.cycle) + 1) + '번째 사이클</span>' : '') + '</span>' +
         '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</div>' +
       '<div class="trade-grid trade-grid-3">' +
-        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + fmtInt(a.buy_price) + '원</span><span class="small quiet">매입 ' + fmtWon(cost) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + buyPriceHtml + '</span><span class="small quiet">매입 ' + fmtWon(cost) + '</span></span>' +
         '<span class="trade-cell"><span class="k">보유 수량</span><span class="v">' + fmtNum(qty, 8) + '<span class="small"> USDT</span></span>' +
           '<span class="small ' + pnlClass(pnl) + '">평가 ' + fmtSignedWon(pnl) + ' (' + fmtPct(pnlPct) + ')</span></span>' +
         '<span class="trade-cell trade-cell-target">' +
@@ -1608,8 +1990,14 @@ function renderDoneTab_(book, snap) {
   }
   function renderActive() {
     var actives = (snap && Array.isArray(snap.active)) ? snap.active.slice() : [];
-    actives.sort(function (a, b) { return num(a.round) - num(b.round); });
-    $('activeSub').textContent = actives.length + '회차';
+    // fx-ledger 와 같이 공매도 진행중 행은 진행 중 목록 맨 아래로 정렬
+    actives.sort(function (a, b) {
+      var ap = a.short ? 1 : 0, bp = b.short ? 1 : 0;
+      if (ap !== bp) return ap - bp;
+      return num(a.round) - num(b.round);
+    });
+    var shortN = actives.filter(function (a) { return !!a.short; }).length;
+    $('activeSub').textContent = actives.length + '회차' + (shortN ? ' · 공매도 ' + shortN : '');
     $('activeList').innerHTML = actives.length
       ? actives.map(activeRowHtml).join('')
       : '<div class="empty">보유 중인 회차가 없습니다.<br>매수선에 시세가 닿아 체결되면 여기에 표시됩니다.</div>';
@@ -1623,6 +2011,7 @@ function renderDoneTab_(book, snap) {
     $('pendingNote').textContent = isDryMode()
       ? '모의주문(DRY-RUN) 중에는 실제 주문을 내지 않고, 시세가 매수선에 닿는 것만 흉내 내어 기록합니다.'
       : '각 회차는 매수선에 post-only 지정가 매수를 걸어 두고, 체결되면 매수가 + 매도 간격에 매도를 걸어 둡니다.';
+    renderStrategyControl();
   }
 
   /* ---------- 렌더: 완료 ---------- */
@@ -1677,7 +2066,10 @@ function renderDoneTab_(book, snap) {
       kv('1회차 매수선', fmtWon(strat.first_buy_price)),
       kv('마지막 매수선', fmtWon(strat.last_buy_line)),
       kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
-      kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—')
+      kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
+      kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
+      kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 재매수)'),
+      kv('공매도 재매수 간격', fmtNum(strat.short_rebuy_step_krw || strat.buy_step_krw, 0) + '원' + (strat.short_rebuy_step_custom ? ' (직접 지정)' : ' (= 매수 간격)'))
     ].join('');
     $('settingsBot').innerHTML = [
       kv('데이터 출처', isDemo ? '데모 미리보기 (연결 전)' : '구글 시트 (Apps Script)'),
@@ -1741,6 +2133,28 @@ function renderDoneTab_(book, snap) {
     var a = null;
     (snap.active || []).forEach(function (x) { if (num(x.round) === num(round)) a = x; });
     if (!a) return;
+    if (a.short) {
+      var sp = num(a.short_sell_price), target = num(a.short_rebuy_target);
+      var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
+      var sqty = num(a.short_qty || a.qty);
+      var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * sqty;
+      var before = num(a.buy_price);
+      openSheet(
+        sheetHead(a.round + '회차 · 공매도 진행중', '공매도 ' + fmtDateTime(a.short_at) +
+          (a.short_state === 'short_selling' ? ' · 매도 주문 체결 대기' : ' · 재매수 주문 대기')) +
+        '<div class="kv-list">' +
+          kv('공매도 매도가', fmtInt(sp) + '원') +
+          kv('목표 재매수가', fmtInt(target) + '원') +
+          kv('공매도 수량', fmtNum(sqty, 8) + ' USDT') +
+          '<div class="kv"><span class="k">예상 환차익</span><span class="v ' + pnlClass(est) + '">' + fmtSignedWon(est) +
+            ' (' + (per >= 0 ? '+' : '') + fmtInt(per) + '원/USDT)</span></div>' +
+          kv('기존 평단', before > 0 ? fmtInt(before) + '원' : '—') +
+          kv('재매수 후 예상 평단', before > 0 ? fmtInt(Math.max(1, before - per)) + '원' : '—') +
+          kv('재매수 규칙', '매도가 − ' + fmtInt(per) + '원 (공매도 재매수 간격)') +
+        '</div>'
+      );
+      return;
+    }
     var price = currentPrice();
     var qty = num(a.qty), cost = num(a.cost_krw), value = qty * price, pnl = value - cost;
     openSheet(
@@ -1754,6 +2168,7 @@ function renderDoneTab_(book, snap) {
         kv('현재 평가', fmtWon(value)) +
         '<div class="kv"><span class="k">평가 손익</span><span class="v ' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(cost > 0 ? pnl / cost * 100 : 0) + ')</span></div>' +
         kv('다음 매수가', nextLevelAfter(a.round) !== null ? fmtInt(nextLevelAfter(a.round)) + '원' : '—') +
+        (num(a.short_count) > 0 ? kv('공매도 평단 조정', (num(a.short_total) > 0 ? '−' : num(a.short_total) < 0 ? '+' : '') + fmtInt(Math.abs(num(a.short_total))) + '원 (' + fmtInt(a.short_count) + '회)') : '') +
       '</div>'
     );
   }
@@ -1771,9 +2186,344 @@ function renderDoneTab_(book, snap) {
         kv('매입 원화', fmtWon(c.cost_krw)) +
         kv('매도 금액', fmtWon(c.proceeds_krw)) +
         kv('수수료', fmtWon(c.fee_krw)) +
+        (num(c.short_total) > 0 ? kv('공매도 평단 조정', '−' + fmtInt(c.short_total) + '원 (' + fmtInt(c.short_count || 0) + '회)') : '') +
         '<div class="kv"><span class="k">확정 손익</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
       '</div>'
     );
+  }
+
+  /* ---------- 전략 설정 및 실행 시트 ---------- */
+  function readRememberedSecret() {
+    try { return localStorage.getItem(SECRET_KEY) || ''; } catch (e) { return ''; }
+  }
+  function writeRememberedSecret(val) {
+    try {
+      if (val) localStorage.setItem(SECRET_KEY, val);
+      else localStorage.removeItem(SECRET_KEY);
+    } catch (e) {}
+  }
+  function digitsOnly(s) { return String(s == null ? '' : s).replace(/[^\d]/g, ''); }
+  function parseFormInt(v) {
+    var s = String(v == null ? '' : v).trim().replace(/,/g, '');
+    if (!s || !/^-?\d+$/.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+  function strategyDefaults() {
+    var cfg = remoteConfig;
+    var strat = (snap && snap.strategy) || {};
+    var seed = cfg ? num(cfg.seed_krw) : (num(strat.seed_krw) || 2500000);
+    var splits = cfg ? num(cfg.splits) : (num(strat.splits) || 10);
+    var buy = cfg ? num(cfg.buy_step_krw) : (num(strat.buy_step_krw) || 3);
+    var sell = cfg ? num(cfg.sell_step_krw) : (num(strat.sell_step_krw) || 3);
+    var basePrice = cfg && cfg.base_price ? num(cfg.base_price) : '';
+    var dry = cfg ? cfg.dry_run !== false : true;
+    var autoRecenter = cfg ? cfg.auto_recenter !== false : true;
+    var autoShort = cfg ? cfg.auto_short_on_full !== false : true;
+    var shortStep = (cfg && cfg.short_rebuy_step_krw) ? num(cfg.short_rebuy_step_krw) : '';
+    return {
+      seed: Math.round(seed), splits: Math.round(splits), buy: Math.round(buy), sell: Math.round(sell),
+      basePrice: basePrice, dry: dry, autoRecenter: autoRecenter, autoShort: autoShort, shortStep: shortStep
+    };
+  }
+  function openStrategySheet() {
+    if (!sync.url) {
+      toast('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요');
+      setTab('settings');
+      var su = $('syncUrl');
+      if (su) su.focus();
+      return;
+    }
+    var d = strategyDefaults();
+    var running = !!(remoteConfig && remoteConfig.running);
+    var remembered = readRememberedSecret();
+    var html =
+      sheetHead('전략 설정 및 실행', '입력한 값으로 봇이 다음 확인 때 전략을 바꿔 실행해요.') +
+      '<div class="cfg-form">' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="cfgSeed">시드 금액 (원)</label>' +
+          '<input id="cfgSeed" type="text" inputmode="numeric" autocomplete="off" value="' + esc(fmtInt(d.seed)) + '">' +
+          '<span class="cfg-hint" id="cfgSeedHint"></span>' +
+        '</div>' +
+        '<div class="cfg-row">' +
+          '<div class="cfg-field"><label class="cfg-label" for="cfgSplits">분할 횟수</label>' +
+            '<input id="cfgSplits" type="number" inputmode="numeric" min="1" max="50" step="1" value="' + esc(d.splits) + '"></div>' +
+          '<div class="cfg-field"><label class="cfg-label" for="cfgBuyStep">매수 간격(원)</label>' +
+            '<input id="cfgBuyStep" type="number" inputmode="numeric" min="1" step="1" value="' + esc(d.buy) + '"></div>' +
+          '<div class="cfg-field"><label class="cfg-label" for="cfgSellStep">매도 간격(원)</label>' +
+            '<input id="cfgSellStep" type="number" inputmode="numeric" min="1" step="1" value="' + esc(d.sell) + '"></div>' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="cfgBasePrice">기준가 (원, 선택)</label>' +
+          '<input id="cfgBasePrice" type="number" inputmode="numeric" min="1" step="1" placeholder="비우면 실행 시 현재가로 자동 설정" value="' + esc(d.basePrice) + '">' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<span class="cfg-label">거래 모드</span>' +
+          '<div class="cfg-seg" role="radiogroup" aria-label="거래 모드">' +
+            '<label class="cfg-seg-opt' + (d.dry ? ' is-on' : '') + '" data-mode="dry"><input type="radio" name="cfgMode" value="dry"' + (d.dry ? ' checked' : '') + '><span>모의주문 (DRY-RUN)</span></label>' +
+            '<label class="cfg-seg-opt' + (!d.dry ? ' is-on' : '') + '" data-mode="live"><input type="radio" name="cfgMode" value="live"' + (!d.dry ? ' checked' : '') + '><span>실전 주문</span></label>' +
+          '</div>' +
+          '<span class="cfg-warn" id="cfgLiveWarn" hidden>⚠️ 실전 주문은 실제 코인원 계정으로 주문이 나갑니다.</span>' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<span class="cfg-label">자동 기능</span>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgAutoRecenter"' + (d.autoRecenter ? ' checked' : '') + '><span>보유 0회차일 때 기준가 자동 상향 (현재가가 기준가 + 매수 간격 이상 오를 때)</span></label>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수되면 자동 공매도 (제일 위 회차 매도 → 목표 재매수가에 재매수)</span></label>' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택)</label>' +
+          '<input id="cfgShortStep" type="number" inputmode="numeric" min="1" step="1" placeholder="비우면 매수 간격과 같게" value="' + esc(d.shortStep === '' || d.shortStep === null || d.shortStep === undefined ? '' : d.shortStep) + '">' +
+        '</div>' +
+        '<div class="cfg-preview" id="cfgPreview" aria-live="polite"></div>' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="cfgSecret">실행 인증 키 (SYNC_SECRET)</label>' +
+          '<input id="cfgSecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="봇 .env 의 SYNC_SECRET 과 같은 값">' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgRemember"' + (remembered ? ' checked' : '') + '><span>이 기기 브라우저에만 기억</span></label>' +
+        '</div>' +
+        '<p class="inline-warn" id="cfgError" hidden></p>' +
+        '<div class="cfg-actions' + (running ? ' has-pause' : '') + '" id="cfgActions">' +
+          '<button type="button" class="btn subtle btn-cancel" data-action="close-sheet">취소</button>' +
+          (running ? '<button type="button" class="btn subtle" id="cfgPauseBtn">일시정지</button>' : '') +
+          '<button type="button" class="btn primary" id="cfgStartBtn">실행 시작</button>' +
+        '</div>' +
+        '<p class="form-note">실행 인증 키는 이 화면의 요청 본문으로만 전송되고 URL·링크·저장소에 남지 않아요. \'기억\'을 켜면 이 브라우저의 localStorage 에만 저장돼요.</p>' +
+      '</div>';
+    openSheet(html);
+    var secretEl = $('cfgSecret');
+    if (secretEl && remembered) secretEl.value = remembered;
+
+    var seedEl = $('cfgSeed');
+    seedEl.addEventListener('input', function () {
+      var digits = digitsOnly(seedEl.value);
+      seedEl.value = digits ? fmtInt(Number(digits)) : '';
+      renderStrategyPreview();
+    });
+    ['cfgSplits', 'cfgBuyStep', 'cfgSellStep', 'cfgBasePrice', 'cfgShortStep'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('input', renderStrategyPreview);
+    });
+    ['cfgAutoRecenter', 'cfgAutoShort'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('change', renderStrategyPreview);
+    });
+    document.querySelectorAll('#sheet input[name="cfgMode"]').forEach(function (r) {
+      r.addEventListener('change', renderStrategyPreview);
+    });
+    $('cfgStartBtn').addEventListener('click', function () { submitStrategyConfig('start'); });
+    var pauseBtn = $('cfgPauseBtn');
+    if (pauseBtn) pauseBtn.addEventListener('click', function () { submitStrategyConfig('pause'); });
+    renderStrategyPreview();
+  }
+  function readStrategyForm() {
+    var seedDigits = digitsOnly($('cfgSeed') ? $('cfgSeed').value : '');
+    var seed = seedDigits ? Number(seedDigits) : null;
+    var splits = parseFormInt($('cfgSplits') ? $('cfgSplits').value : '');
+    var buy = parseFormInt($('cfgBuyStep') ? $('cfgBuyStep').value : '');
+    var sell = parseFormInt($('cfgSellStep') ? $('cfgSellStep').value : '');
+    var baseText = $('cfgBasePrice') ? String($('cfgBasePrice').value || '').trim().replace(/,/g, '') : '';
+    var base = baseText === '' ? null : parseFormInt(baseText);
+    var modeEl = document.querySelector('#sheet input[name="cfgMode"]:checked');
+    var dry = modeEl ? modeEl.value !== 'live' : true;
+    var secret = $('cfgSecret') ? String($('cfgSecret').value || '').trim() : '';
+    var remember = $('cfgRemember') ? !!$('cfgRemember').checked : false;
+    var autoRecenter = $('cfgAutoRecenter') ? !!$('cfgAutoRecenter').checked : true;
+    var autoShort = $('cfgAutoShort') ? !!$('cfgAutoShort').checked : true;
+    var shortStepText = $('cfgShortStep') ? String($('cfgShortStep').value || '').trim().replace(/,/g, '') : '';
+    var shortStep = shortStepText === '' ? null : parseFormInt(shortStepText);
+    return {
+      seed: seed, splits: splits, buy: buy, sell: sell, base: base, baseText: baseText, dry: dry,
+      secret: secret, remember: remember, autoRecenter: autoRecenter, autoShort: autoShort,
+      shortStepText: shortStepText, shortStep: shortStep
+    };
+  }
+  function renderStrategyPreview() {
+    var pv = $('cfgPreview');
+    if (!pv) return;
+    document.querySelectorAll('#sheet .cfg-seg-opt').forEach(function (opt) {
+      var inp = opt.querySelector('input');
+      opt.classList.toggle('is-on', !!(inp && inp.checked));
+    });
+    var f = readStrategyForm();
+    var liveWarn = $('cfgLiveWarn');
+    if (liveWarn) liveWarn.hidden = f.dry;
+    var hint = $('cfgSeedHint');
+    if (hint) {
+      hint.textContent = f.seed && f.seed > 0
+        ? fmtWon(f.seed) + (f.splits && f.splits > 0 ? ' ÷ ' + fmtInt(f.splits) + '분할' : '')
+        : '금액을 입력하면 회차당 금액이 계산돼요';
+    }
+    var parts = [];
+    var round = (f.seed && f.splits && f.splits > 0) ? Math.floor(f.seed / f.splits) : null;
+    parts.push('<div class="k">회차당 주문 금액 (시드 ÷ 분할)</div>');
+    parts.push('<div class="big">' + (round !== null ? fmtWon(round) : '—') + '</div>');
+    if (round !== null && round < 5000) {
+      parts.push('<div class="cfg-warn">⚠️ 회차당 금액이 코인원 최소 주문 금액(5,000원)보다 작아요. 시드를 늘리거나 분할 횟수를 줄여 주세요.</div>');
+    }
+    var priceNow = currentPrice();
+    var auto = f.baseText === '' || f.base === null;
+    var anchor = auto ? (priceNow > 0 ? Math.floor(priceNow) : null) : f.base;
+    if (anchor && anchor > 0 && f.buy && f.buy > 0 && f.splits && f.splits > 0) {
+      var firstBuy = anchor - f.buy;
+      var lines = [];
+      var showN = Math.min(3, f.splits);
+      for (var i = 0; i < showN; i++) lines.push((i + 1) + '회차 ' + fmtInt(firstBuy - f.buy * i) + '원');
+      var last = firstBuy - f.buy * (f.splits - 1);
+      var lineText = lines.join(' · ');
+      if (f.splits > 3) lineText += ' … ' + fmtInt(f.splits) + '회차 ' + fmtInt(last) + '원';
+      else lineText += ' (마지막 ' + fmtInt(last) + '원)';
+      parts.push('<div class="lines">매수선 (기준가 ' + fmtInt(anchor) + '원' + (auto ? ' · 현재가 자동' : '') + ')<br>' + lineText + '</div>');
+      if (last < 1) parts.push('<div class="cfg-warn">⚠️ 마지막 매수선이 ' + fmtInt(last) + '원이 돼요. 기준가·매수 간격·분할 횟수를 확인해 주세요.</div>');
+      parts.push('<div class="lines">매수 체결 시 목표 매도가 = 매수가 + ' + fmtInt(f.sell || 0) + '원</div>');
+    } else {
+      parts.push('<div class="lines">기준가와 간격을 입력하면 첫 3개·마지막 매수선을 미리 보여 드려요.' + (auto ? ' (기준가를 비우면 현재가로 자동 설정)' : '') + '</div>');
+    }
+    var shortStepText = (f.shortStep !== null && f.shortStep !== undefined) ? fmtInt(f.shortStep) : fmtInt(f.buy || 0);
+    parts.push('<div class="lines">' +
+      (f.autoRecenter
+        ? '자동 기준가 상향: 켜짐 — 보유 0회차일 때 현재가 ≥ 기준가 + 매수 간격이면 기준가를 현재가로 상향'
+        : '자동 기준가 상향: 꺼짐') + '</div>');
+    parts.push('<div class="lines">' +
+      (f.autoShort
+        ? '전량 매수 시 자동 공매도: 켜짐 — 제일 위 회차를 최우선 매수호가에 매도 → 매도가 − ' + shortStepText + '원에 재매수 (평단 = 기존 평단 − 환차익)'
+        : '전량 매수 시 자동 공매도: 꺼짐') + '</div>');
+    pv.innerHTML = parts.join('');
+  }
+  function validateStrategyForm(f) {
+    if (f.seed === null || !isFinite(f.seed) || f.seed !== Math.floor(f.seed) || f.seed < 10000) return '시드 금액은 10,000원 이상의 정수여야 해요.';
+    if (f.splits === null || f.splits < 1 || f.splits > 50) return '분할 횟수는 1~50 사이의 정수여야 해요.';
+    if (f.buy === null || f.buy < 1) return '매수 간격은 1원 이상의 정수여야 해요.';
+    if (f.sell === null || f.sell < 1) return '매도 간격은 1원 이상의 정수여야 해요.';
+    var round = Math.floor(f.seed / f.splits);
+    if (round < 5000) return '회차당 주문 금액(' + fmtWon(round) + ')이 코인원 최소 주문 금액(5,000원)보다 작아요.';
+    if (f.baseText !== '' && (f.base === null || f.base < 1)) return '기준가는 1원 이상의 정수로 입력하거나 비워 주세요.';
+    var anchor = f.base !== null ? f.base : (currentPrice() > 0 ? Math.floor(currentPrice()) : null);
+    if (anchor && anchor > 0 && anchor - f.buy * f.splits < 1) return '기준가가 너무 낮아 마지막 매수선이 1원 미만이 돼요.';
+    if (f.shortStepText !== '' && (f.shortStep === null || f.shortStep < 1)) return '공매도 재매수 간격은 1원 이상의 정수로 입력하거나 비워 주세요.';
+    if (!f.secret) return '실행 인증 키(SYNC_SECRET)를 입력해 주세요.';
+    return '';
+  }
+  function setCfgBusy(busy, workingBtn, workingText) {
+    ['cfgStartBtn', 'cfgPauseBtn'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.disabled = !!busy;
+    });
+    if (workingBtn) {
+      if (busy) {
+        workingBtn.setAttribute('data-label', workingBtn.textContent);
+        workingBtn.textContent = workingText || '보내는 중…';
+      } else if (workingBtn.getAttribute('data-label')) {
+        workingBtn.textContent = workingBtn.getAttribute('data-label');
+      }
+    }
+  }
+  function showCfgError(msg) {
+    var el = $('cfgError');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+  function postStrategyConfig(body) {
+    return fetch(sync.url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!data || typeof data !== 'object') throw new Error('서버 응답을 읽을 수 없어요');
+        return data;
+      });
+    });
+  }
+  function submitStrategyConfig(command) {
+    var f = readStrategyForm();
+    if (!sync.url) { showCfgError('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요.'); return; }
+    if (!f.secret) {
+      showCfgError('실행 인증 키(SYNC_SECRET)를 입력해 주세요.');
+      if ($('cfgSecret')) $('cfgSecret').focus();
+      return;
+    }
+    var payload = { secret: f.secret, action: 'set_config', command: command, running: command === 'start' };
+    if (command === 'start') {
+      var vErr = validateStrategyForm(f);
+      if (vErr) { showCfgError(vErr); return; }
+      if (!f.dry) {
+        if (typeof window.confirm === 'function' &&
+            !window.confirm('실전 주문 모드로 실행합니다. 실제 코인원 계정으로 주문이 나갑니다.\n계속할까요?')) {
+          return;
+        }
+      }
+      payload.seed_krw = f.seed;
+      payload.splits = f.splits;
+      payload.buy_step_krw = f.buy;
+      payload.sell_step_krw = f.sell;
+      payload.base_price = f.base !== null ? f.base : null;
+      payload.dry_run = f.dry;
+      payload.auto_recenter = f.autoRecenter;
+      payload.auto_short_on_full = f.autoShort;
+      payload.short_rebuy_step_krw = f.shortStep;
+    }
+    showCfgError('');
+    var workingBtn = command === 'pause' ? $('cfgPauseBtn') : $('cfgStartBtn');
+    setCfgBusy(true, workingBtn, command === 'pause' ? '일시정지 보내는 중…' : '실행 시작 보내는 중…');
+    postStrategyConfig(payload).then(function (data) {
+      setCfgBusy(false, workingBtn);
+      if (!data.ok) {
+        if (data.error === 'unauthorized') {
+          showCfgError('실행 인증 키(SYNC_SECRET)가 일치하지 않아요. 봇 .env 의 값과 같은지 확인해 주세요.');
+        } else {
+          showCfgError(String(data.error || '요청을 처리하지 못했어요'));
+        }
+        return;
+      }
+      if (f.remember) writeRememberedSecret(f.secret);
+      else writeRememberedSecret('');
+      if (data.config && typeof data.config === 'object') remoteConfig = data.config;
+      closeSheet();
+      toast(command === 'pause' ? '일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요' : '실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요');
+      renderAll();
+      setTimeout(function () { refreshAll(false); }, 800);
+    }).catch(function (err) {
+      setCfgBusy(false, workingBtn);
+      var msg = String(err && err.message ? err.message : err);
+      if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) msg = '요청을 보내지 못했어요 · 네트워크를 확인해 주세요';
+      showCfgError(msg);
+    });
+  }
+  function quickPause() {
+    if (!remoteConfig || !remoteConfig.running) return;
+    var secret = readRememberedSecret();
+    if (!secret) {
+      openStrategySheet();
+      toast('실행 인증 키(SYNC_SECRET)를 입력해 주세요');
+      var el = $('cfgSecret');
+      if (el) el.focus();
+      return;
+    }
+    var btn = $('quickPauseBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '일시정지 보내는 중…'; }
+    postStrategyConfig({ secret: secret, action: 'set_config', command: 'pause', running: false }).then(function (data) {
+      if (btn) { btn.disabled = false; btn.textContent = '일시정지'; }
+      if (!data.ok) {
+        if (data.error === 'unauthorized') {
+          toast('저장된 실행 인증 키가 일치하지 않아요 · 다시 입력해 주세요');
+          openStrategySheet();
+        } else {
+          toast('일시정지를 보내지 못했어요: ' + String(data.error || ''));
+        }
+        return;
+      }
+      if (data.config && typeof data.config === 'object') remoteConfig = data.config;
+      toast('일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요');
+      renderAll();
+      setTimeout(function () { refreshAll(false); }, 800);
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '일시정지'; }
+      toast('일시정지를 보내지 못했어요 · ' + syncErrorMessage(err));
+    });
   }
 
   /* ---------- 데모 데이터 ---------- */
@@ -1965,6 +2715,7 @@ function renderDoneTab_(book, snap) {
     return fetchJsonWithFallback(url).then(function (data) {
       if (seq !== sync.pullSeq) return false;
       if (!data || !data.ok) throw new Error((data && data.error) || '현황 서버가 응답을 거부했어요');
+      remoteConfig = (data.config && typeof data.config === 'object') ? data.config : null;
       if (data.snapshot && typeof data.snapshot === 'object') {
         snap = data.snapshot;
         isDemo = false;
@@ -2173,6 +2924,8 @@ function renderDoneTab_(book, snap) {
     $('copySyncLinkBtn').addEventListener('click', copySyncLink);
     $('copyAppsScriptBtn').addEventListener('click', copyAppsScript);
     $('syncUrl').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); connectSync(); } });
+    $('openStrategyBtn').addEventListener('click', openStrategySheet);
+    $('quickPauseBtn').addEventListener('click', quickPause);
 
     $('doneFrom').addEventListener('change', function () { state.doneFrom = this.value || state.doneFrom; renderDoneStats(); renderDoneTab(); });
     $('doneTo').addEventListener('change', function () { state.doneTo = this.value || state.doneTo; renderDoneStats(); renderDoneTab(); });
