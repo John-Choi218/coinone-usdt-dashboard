@@ -570,6 +570,52 @@
   .cfg-actions .btn-cancel { grid-column: 1 / -1; }
   .cfg-actions.has-pause .btn-cancel { grid-column: auto; }
   .btn:disabled { opacity: .55; cursor: default; }
+
+  /* 멀티 전략 (최대 3슬롯) — 필터 필 · 전략 카드 */
+  .slot-pills { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .pill-btn {
+    appearance: none;
+    border: 0;
+    min-height: 34px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 120ms ease-out;
+  }
+  .pill-btn:active { transform: scale(.97); }
+  .pill-btn.active { background: var(--key); color: var(--on-key); }
+  .pill-btn.pill-add { background: transparent; box-shadow: inset 0 0 0 1px var(--fill); color: var(--text); }
+  .slot-pills.subtle { margin-bottom: 2px; }
+  .badge-slot { color: var(--text); background: var(--card); box-shadow: inset 0 0 0 1px var(--fill); letter-spacing: .02em; }
+  .strategy-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .strategy-card {
+    background: var(--fill);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+  .strategy-card.is-selected { box-shadow: inset 0 0 0 2px var(--key); }
+  .sc-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+  .sc-name { font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+  .sc-top .badges { margin-left: auto; }
+  .sc-line { font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .sc-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+  .btn.btn-sm { min-height: 40px; font-size: 13px; padding: 0 10px; }
+  .btn.danger { background: var(--danger-bg); color: var(--danger-text); }
+  .cfg-delete-row { margin-top: 2px; }
+  .cfg-delete-row .btn { width: 100%; min-height: 44px; }
+  .cfg-section-title { font-size: 12.5px; font-weight: 700; color: var(--quiet); margin: 12px 0 6px; }
+  .cfg-section-title:first-child { margin-top: 0; }
+  .cfg-slot-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 </style>
 </head>
 <body>
@@ -622,6 +668,7 @@
     <section class="pane" id="paneStatus" aria-label="현황">
       <div class="notice" id="demoNotice" hidden></div>
       <div class="notice notice-error" id="ipNotice" hidden></div>
+      <div class="slot-pills subtle" id="statusSlotPills" role="tablist" aria-label="현황 전략 선택"></div>
 
       <section class="card hero" aria-label="투자 현황 요약">
         <div class="hero-top">
@@ -726,16 +773,13 @@
 
     <!-- ② 진행 중 -->
     <section class="pane" id="paneActive" aria-label="진행 중" hidden>
-      <section class="card" aria-label="전략 설정 및 실행">
+      <section class="card" aria-label="전략 목록">
         <div class="card-head">
-          <h2 class="card-title">전략 설정 및 실행</h2>
-          <span class="badge" id="strategyBadge">대기 중</span>
+          <h2 class="card-title">전략</h2>
+          <span class="quiet small" id="strategyCountLabel">0 / 3</span>
         </div>
-        <div class="kv-list" id="strategySummary"></div>
-        <div class="strategy-actions">
-          <button type="button" class="btn primary" id="openStrategyBtn">⚙️ 전략 설정 및 실행</button>
-          <button type="button" class="btn subtle" id="quickPauseBtn" hidden>일시정지</button>
-        </div>
+        <div class="slot-pills" id="activeSlotPills" role="tablist" aria-label="진행 중 전략 선택"></div>
+        <div class="strategy-cards" id="strategyCards"></div>
         <p class="form-note" id="strategyNote"></p>
       </section>
 
@@ -764,6 +808,7 @@
           <h2 class="card-title">완료 거래</h2>
           <span class="quiet small" id="doneListSub">완료 0건</span>
         </div>
+        <div class="slot-pills subtle" id="doneSlotPills" role="tablist" aria-label="완료 전략 선택" style="margin-bottom:10px"></div>
         <div class="date-range" role="group" aria-label="완료 조회 기간">
           <input type="date" id="doneFrom" aria-label="완료 조회 시작일">
           <span class="date-range-sep" aria-hidden="true">~</span>
@@ -813,7 +858,7 @@
           <li>[배포 → 새 배포 → 웹 앱] · 실행 계정: 나 · 액세스 권한: 모든 사용자 로 배포하고 …/exec 주소를 복사합니다.</li>
           <li>복사한 주소를 위 칸에 붙여넣고 [연결 및 불러오기]를 누릅니다.</li>
         </ol>
-        <p class="form-note">이 화면에서 현황을 읽고, <b>[진행 중] 탭의 [⚙️ 전략 설정 및 실행]</b>으로 봇의 시드·분할·간격·모의/실전·실행/일시정지를 보낼 수 있습니다. 실행 인증 키(SYNC_SECRET)는 URL·링크에 남지 않고 요청 본문으로만 전송됩니다.</p>
+        <p class="form-note">이 화면에서 현황을 읽고, <b>[진행 중] 탭</b>에서 전략(최대 3개: S1·S2·S3)을 각각 설정·실행·일시정지할 수 있습니다. 실행 인증 키(SYNC_SECRET)는 URL·링크에 남지 않고 요청 본문으로만 전송됩니다.</p>
       </section>
 
       <section class="card" aria-label="전략 설정">
@@ -860,23 +905,29 @@
  *  · doPost : 봇이 보낸 민감정보 없는 스냅샷을 SYNC_SECRET 으로 확인한 뒤 state_json!A1 에 저장
  *             (한 셀 50,000자 제한 때문에 필요하면 오래된 완료 행부터 잘라 냄)
  *             사람이 보기 좋은 '진행중' · '완료' 탭을 다시 그립니다.
- *             action='set_config' 이면 현황판 [진행 중] 탭에서 보낸 원격 전략 설정(시드·분할·간격·
- *             기준가·모의/실전·실행/일시정지)을 검증해 state_json!A3 에 저장합니다(비밀값은 저장 안 함).
+ *             action='set_strategy'  이면 현황판 [진행 중] 탭에서 보낸 슬롯(s1~s3) 하나의 원격 전략 설정
+ *                                    (이름·시드·분할·간격·기준가·모의/실전·실행/일시정지)을 검증해
+ *                                    state_json!A3 에 { s1, s2, s3 } 형태로 저장합니다(비밀값은 저장 안 함).
+ *             action='delete_strategy' 이면 해당 슬롯의 설정만 지웁니다.
+ *             action='set_config'    은 예전 형식 그대로 s1 슬롯으로 저장합니다(하위 호환).
  *  · doGet  : state_json!A1 의 스냅샷을 JSON(또는 ?callback= JSONP)으로 돌려줍니다. 응답에는 원격
- *             전략 설정(config)도 함께 실립니다.
- *             ?action=config 이면 원격 전략 설정만 { ok:true, config: ... } 로 돌려줍니다.
+ *             전략 설정(config = s1, configs = { s1, s2, s3 })도 함께 실립니다.
+ *             ?action=config 이면 원격 전략 설정만 { ok:true, config: s1, configs: {...} } 로 돌려줍니다.
  *             ?action=ticker 이면 코인원 공개 시세를 대신 조회해 돌려줍니다.
  */
 
 var SPREADSHEET_ID = '';            // 비워 두면 이 스크립트가 붙어 있는 시트(확장 프로그램 → Apps Script)를 씁니다.
 
 var STATE_SHEET_NAME = 'state_json';
-var CONFIG_CELL = 'A3';             // 원격 전략 설정 JSON (SYNC_SECRET 같은 비밀값은 넣지 않습니다)
+var CONFIG_CELL = 'A3';             // 원격 전략 설정 JSON ({ s1, s2, s3 }) — SYNC_SECRET 같은 비밀값은 넣지 않습니다
 var CONFIG_NOTE_CELL = 'A4';        // 사람이 보기 좋은 원격 설정 요약 한 줄
 var CONFIG_DEFAULTS = { seed_krw: 2500000, splits: 10, buy_step_krw: 3, sell_step_krw: 3, base_price: null, dry_run: true, auto_recenter: true, auto_short_on_full: true, short_rebuy_step_krw: null };
 var MIN_SEED_KRW = 10000;           // 시드 금액 최소값 (원)
 var MIN_ORDER_KRW = 5000;           // 코인원 최소 주문 금액 (원)
 var MAX_SPLITS = 50;
+var SLOT_IDS = ['s1', 's2', 's3'];  // 동시에 운용할 수 있는 독립 전략 슬롯 (최대 3개)
+var MAX_STRATEGIES = SLOT_IDS.length;
+var MAX_NAME_LEN = 40;
 var ACTIVE_SHEET_NAME = '진행중';
 var DONE_SHEET_NAME = '완료';
 var TICKER_URL = 'https://api.coinone.co.kr/public/v2/ticker_new/KRW/USDT';
@@ -899,17 +950,17 @@ function doGet(e) {
     }
     var book = getBook_();
     var sheet = ensureSheet_(book, STATE_SHEET_NAME);
-    var config = readConfig_(sheet);
+    var configs = readConfigs_(sheet);
     if (action === 'config') {
-      return out_({ ok: true, config: config }, callback);
+      return out_({ ok: true, config: configs.s1, configs: configs }, callback);
     }
     var raw = String(sheet.getRange('A1').getValue() || '').trim();
     if (!raw) {
-      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true, config: config }, callback);
+      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true, config: configs.s1, configs: configs }, callback);
     }
     var snap = JSON.parse(raw);
     var updatedAt = snap && snap.generated_at ? snap.generated_at : null;
-    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt, config: config }, callback);
+    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt, config: configs.s1, configs: configs }, callback);
   } catch (err) {
     return out_({ ok: false, error: errorText_(err) }, callback);
   }
@@ -933,17 +984,27 @@ function doPost(e) {
       return out_({ ok: false, error: 'unauthorized' }, '');
     }
     var action = String((payload && payload.action) || 'snapshot').toLowerCase();
-    if (action === 'set_config') {
+    if (action === 'set_config' || action === 'set_strategy' || action === 'delete_strategy') {
       // 현황판 [진행 중] 탭의 '전략 설정 및 실행' — SYNC_SECRET 인증을 통과한 요청만 저장합니다.
       lock = LockService.getScriptLock();
       try { lock.waitLock(20000); } catch (lockErr) { /* 잠금을 못 잡아도 저장은 시도합니다. */ }
       var cfgBook = getBook_();
       var cfgSheet = ensureSheet_(cfgBook, STATE_SHEET_NAME);
-      var existingCfg = readConfig_(cfgSheet);
-      var builtCfg = buildConfig_(payload, existingCfg);
-      cfgSheet.getRange(CONFIG_CELL).setNumberFormat('@').setValue(JSON.stringify(builtCfg));
-      cfgSheet.getRange(CONFIG_NOTE_CELL).setNumberFormat('@').setValue(configSummaryText_(builtCfg));
-      return out_({ ok: true, config: builtCfg }, '');
+      var configs = readConfigs_(cfgSheet);
+      if (action === 'delete_strategy') {
+        var delSlot = validSlot_(payload && payload.slot);
+        if (!delSlot) throw new Error('slot 은 s1, s2, s3 중 하나여야 합니다.');
+        configs[delSlot] = null;
+        var storedDel = writeConfigs_(cfgSheet, configs);
+        return out_({ ok: true, deleted: delSlot, config: storedDel.s1, configs: storedDel }, '');
+      }
+      // set_config 는 예전 형식 그대로 s1 슬롯으로 저장합니다.
+      var slot = action === 'set_config' ? 's1' : validSlot_(payload && payload.slot);
+      if (!slot) throw new Error('slot 은 s1, s2, s3 중 하나여야 합니다.');
+      var builtCfg = buildConfig_(payload, configs[slot], slot);
+      configs[slot] = builtCfg;
+      var stored = writeConfigs_(cfgSheet, configs);
+      return out_({ ok: true, slot: slot, strategy: builtCfg, config: stored.s1, configs: stored }, '');
     }
     var snap = payload && payload.snapshot && typeof payload.snapshot === 'object' ? payload.snapshot : null;
     if (!snap) {
@@ -958,10 +1019,12 @@ function doPost(e) {
     var book = getBook_();
     var stateSheet = ensureSheet_(book, STATE_SHEET_NAME);
     stateSheet.getRange('A1').setNumberFormat('@').setValue(fitted.text);
+    var stratCount = Array.isArray(snap.strategies) ? snap.strategies.length : (snap.strategy && snap.strategy.seed_krw ? 1 : 0);
     stateSheet.getRange('A2').setNumberFormat('@').setValue(
       '마지막 동기화: ' + formatKst_(new Date()) +
       ' · 모드 ' + String(snap.mode || '') +
       ' · 상태 ' + String(snap.status || '') +
+      ' · 전략 ' + stratCount + '/' + MAX_STRATEGIES +
       ' · JSON ' + fitted.text.length + '자' +
       ' · 완료 ' + fitted.info.completedInSnapshot + '/' + fitted.info.completedReceived + '건'
     );
@@ -996,33 +1059,90 @@ function setSyncSecret(value) {
   return 'SYNC_SECRET 저장 완료';
 }
 
-/* ---------- 원격 전략 설정 (state_json!A3) ---------- */
+/* ---------- 원격 전략 설정 (state_json!A3 — 최대 3개 슬롯 s1·s2·s3) ---------- */
 
-/** state_json!A3 의 원격 설정을 읽어 허용된 필드만 돌려줍니다. 없거나 깨졌으면 null. */
-function readConfig_(sheet) {
+function validSlot_(slot) {
+  var s = String(slot || '').trim().toLowerCase();
+  return SLOT_IDS.indexOf(s) >= 0 ? s : '';
+}
+
+function defaultSlotName_(slot) {
+  var id = validSlot_(slot) || 's1';
+  return '전략 ' + id.charAt(1);
+}
+
+function cleanName_(raw, slot, fallback) {
+  var nm = String(raw === null || raw === undefined ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LEN);
+  if (nm) return nm;
+  var fb = String(fallback === null || fallback === undefined ? '' : fallback).trim();
+  if (fb) return fb;
+  return defaultSlotName_(slot);
+}
+
+/** state_json!A3 의 원격 설정을 { s1, s2, s3 } 로 읽어 허용된 필드만 돌려줍니다. */
+function readConfigs_(sheet) {
+  var empty = { s1: null, s2: null, s3: null };
   try {
     var raw = String(sheet.getRange(CONFIG_CELL).getValue() || '').trim();
-    if (!raw) return null;
+    if (!raw) return empty;
     var obj = JSON.parse(raw);
-    if (!obj || typeof obj !== 'object') return null;
-    return {
-      running: obj.running === true,
-      command: obj.running === true ? 'start' : 'pause',
-      seed_krw: num_(obj.seed_krw, 0),
-      splits: num_(obj.splits, 0),
-      buy_step_krw: num_(obj.buy_step_krw, 0),
-      sell_step_krw: num_(obj.sell_step_krw, 0),
-      base_price: (obj.base_price === null || obj.base_price === undefined || obj.base_price === '') ? null : num_(obj.base_price, 0),
-      dry_run: obj.dry_run !== false,
-      auto_recenter: obj.auto_recenter !== false,
-      auto_short_on_full: obj.auto_short_on_full !== false,
-      short_rebuy_step_krw: (obj.short_rebuy_step_krw === null || obj.short_rebuy_step_krw === undefined || obj.short_rebuy_step_krw === '') ? null : num_(obj.short_rebuy_step_krw, 0),
-      config_version: num_(obj.config_version, 0),
-      updated_at: obj.updated_at ? String(obj.updated_at) : null
-    };
+    if (!obj || typeof obj !== 'object') return empty;
+    var hasSlotKeys = false;
+    for (var i = 0; i < SLOT_IDS.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(obj, SLOT_IDS[i])) { hasSlotKeys = true; break; }
+    }
+    if (hasSlotKeys) {
+      var out = { s1: null, s2: null, s3: null };
+      for (var j = 0; j < SLOT_IDS.length; j++) {
+        var id = SLOT_IDS[j];
+        out[id] = (obj[id] && typeof obj[id] === 'object') ? normalizeConfig_(obj[id], id) : null;
+      }
+      return out;
+    }
+    // 예전 단일 설정 형식({ seed_krw, running, ... }) → s1 슬롯으로 읽습니다.
+    return { s1: normalizeConfig_(obj, 's1'), s2: null, s3: null };
   } catch (e) {
-    return null;
+    return empty;
   }
+}
+
+/** 예전 코드 호환: s1 설정만 돌려줍니다. */
+function readConfig_(sheet) {
+  return readConfigs_(sheet).s1;
+}
+
+function normalizeConfig_(obj, slot) {
+  if (!obj || typeof obj !== 'object') return null;
+  var id = validSlot_(slot) || 's1';
+  var running = obj.running === true;
+  return {
+    slot: id,
+    name: cleanName_(obj.name, id, ''),
+    running: running,
+    command: running ? 'start' : 'pause',
+    seed_krw: num_(obj.seed_krw, 0),
+    splits: num_(obj.splits, 0),
+    buy_step_krw: num_(obj.buy_step_krw, 0),
+    sell_step_krw: num_(obj.sell_step_krw, 0),
+    base_price: (obj.base_price === null || obj.base_price === undefined || obj.base_price === '') ? null : num_(obj.base_price, 0),
+    dry_run: obj.dry_run !== false,
+    auto_recenter: obj.auto_recenter !== false,
+    auto_short_on_full: obj.auto_short_on_full !== false,
+    short_rebuy_step_krw: (obj.short_rebuy_step_krw === null || obj.short_rebuy_step_krw === undefined || obj.short_rebuy_step_krw === '') ? null : num_(obj.short_rebuy_step_krw, 0),
+    config_version: num_(obj.config_version, 0),
+    updated_at: obj.updated_at ? String(obj.updated_at) : null
+  };
+}
+
+function writeConfigs_(sheet, configs) {
+  var store = { s1: null, s2: null, s3: null };
+  for (var i = 0; i < SLOT_IDS.length; i++) {
+    var id = SLOT_IDS[i];
+    store[id] = (configs && configs[id] && typeof configs[id] === 'object') ? configs[id] : null;
+  }
+  sheet.getRange(CONFIG_CELL).setNumberFormat('@').setValue(JSON.stringify(store));
+  sheet.getRange(CONFIG_NOTE_CELL).setNumberFormat('@').setValue(configSummaryText_(store));
+  return store;
 }
 
 function toIntStrict_(v) {
@@ -1043,9 +1163,11 @@ function toBoolStrict_(v) {
 }
 
 /** 보낸 설정을 검증해 저장할 설정 객체를 만듭니다. 잘못되면 Error 를 던집니다. */
-function buildConfig_(payload, existing) {
+function buildConfig_(payload, existing, slot) {
   var p = (payload && typeof payload === 'object') ? payload : {};
   var ex = (existing && typeof existing === 'object') ? existing : {};
+  var id = validSlot_(slot);
+  if (!id) throw new Error('slot 은 s1, s2, s3 중 하나여야 합니다.');
 
   var command = String(p.command || '').toLowerCase();
   var running = null;
@@ -1065,6 +1187,8 @@ function buildConfig_(payload, existing) {
     if (n === null || isNaN(n)) throw new Error(label + ' 값이 올바르지 않습니다.');
     return n;
   }
+
+  var name = cleanName_(p.name !== undefined ? p.name : ex.name, id, ex.name);
 
   var seed = pickInt('seed_krw', '시드 금액');
   if (seed < MIN_SEED_KRW) {
@@ -1129,6 +1253,8 @@ function buildConfig_(payload, existing) {
   var version = Math.max(prevVer + 1, Date.now());
 
   return {
+    slot: id,
+    name: name,
     running: running,
     command: running ? 'start' : 'pause',
     seed_krw: seed,
@@ -1145,8 +1271,10 @@ function buildConfig_(payload, existing) {
   };
 }
 
-function configSummaryText_(cfg) {
-  return '원격 전략 설정: ' + (cfg.running ? '실행 중' : '일시정지') +
+function slotSummaryText_(slot, cfg) {
+  var nm = String(cfg.name || '').trim();
+  var label = slot.toUpperCase() + (nm && nm !== defaultSlotName_(slot) ? ' ' + nm : '');
+  return label + ' ' + (cfg.running ? '실행 중' : '일시정지') +
     ' · 시드 ' + wonText_(cfg.seed_krw) + ' · ' + cfg.splits + '분할 · 회차 ' + wonText_(Math.floor(cfg.seed_krw / cfg.splits)) +
     ' · 매수 ' + cfg.buy_step_krw + '원 / 매도 ' + cfg.sell_step_krw + '원' +
     ' · 기준가 ' + (cfg.base_price ? wonText_(cfg.base_price) : '자동(현재가)') +
@@ -1155,6 +1283,16 @@ function configSummaryText_(cfg) {
     ' · 자동 공매도 ' + (cfg.auto_short_on_full ? 'ON' : 'OFF') +
     (cfg.short_rebuy_step_krw ? ' (재매수 간격 ' + cfg.short_rebuy_step_krw + '원)' : ' (재매수 간격=매수 간격)') +
     ' · v' + cfg.config_version + ' · ' + isoToKstText_(cfg.updated_at);
+}
+
+function configSummaryText_(configs) {
+  var parts = [];
+  for (var i = 0; i < SLOT_IDS.length; i++) {
+    var id = SLOT_IDS[i];
+    if (configs && configs[id]) parts.push('[' + slotSummaryText_(id, configs[id]) + ']');
+  }
+  if (!parts.length) return '원격 전략 설정 없음';
+  return '원격 전략 설정(' + parts.length + '/' + MAX_STRATEGIES + '): ' + parts.join(' | ');
 }
 
 /* ---------- 공통 도우미 ---------- */
@@ -1246,7 +1384,15 @@ function stateLabel_(st) {
   if (st === 'holding') return '보유(매도 대기)';
   if (st === 'buying') return '매수 주문중';
   if (st === 'pending') return '대기';
+  if (st === 'short_open') return '공매도(재매수 대기)';
+  if (st === 'short_selling') return '공매도(매도 주문중)';
   return String(st || '');
+}
+
+function slotLabel_(id, name) {
+  var sid = validSlot_(id) || 's1';
+  var nm = String(name || '').trim();
+  return sid.toUpperCase() + (nm && nm !== defaultSlotName_(sid) ? ' · ' + nm : '');
 }
 
 /* ---------- 50,000자 제한 맞추기 ---------- */
@@ -1256,40 +1402,84 @@ function fitSnapshot_(snap) {
   var received = Array.isArray(copy.completed) ? copy.completed.length : 0;
   var list = Array.isArray(copy.completed) ? copy.completed.slice() : [];
   var dropped = 0;
+  var stratDropped = 0;
+  var strats = Array.isArray(copy.strategies) ? copy.strategies : null;
 
   function stamp() {
     copy.meta = {
       completedReceived: received,
       completedInSnapshot: list.length,
       completedDropped: dropped,
-      trimmed: dropped > 0
+      strategyCompletedDropped: stratDropped,
+      trimmed: dropped > 0 || stratDropped > 0
     };
     return JSON.stringify(copy);
+  }
+  function stratListLen() {
+    var total = 0;
+    if (strats) {
+      for (var i = 0; i < strats.length; i++) {
+        if (strats[i] && Array.isArray(strats[i].completed)) total += strats[i].completed.length;
+      }
+    }
+    return total;
+  }
+  function trimLongestStrategy() {
+    if (!strats) return false;
+    var best = null, bestLen = 0;
+    for (var i = 0; i < strats.length; i++) {
+      var l = (strats[i] && Array.isArray(strats[i].completed)) ? strats[i].completed.length : 0;
+      if (l > bestLen) { bestLen = l; best = strats[i]; }
+    }
+    if (!best || bestLen <= 0) return false;
+    var cut = Math.max(1, Math.ceil(bestLen * 0.25));
+    best.completed = best.completed.slice(0, bestLen - cut);
+    stratDropped += cut;
+    return true;
   }
 
   copy.completed = list;
   var text = stamp();
 
-  // 1) 오래된 완료 행부터 잘라 냅니다. (completed 는 최신이 앞)
-  while (text.length > SAFE_CELL_CHARS && list.length > 0) {
-    var cut = Math.max(1, Math.ceil(list.length * 0.25));
-    list = list.slice(0, list.length - cut);
-    dropped += cut;
-    copy.completed = list;
+  // 1) 완료 행이 길면 가장 긴 목록(최상위 completed 또는 전략별 completed)에서 오래된 것부터 잘라 냅니다.
+  while (text.length > SAFE_CELL_CHARS) {
+    var topLen = list.length;
+    var sLen = stratListLen();
+    if (topLen === 0 && sLen === 0) break;
+    if (topLen >= sLen && topLen > 0) {
+      var cut = Math.max(1, Math.ceil(topLen * 0.25));
+      list = list.slice(0, topLen - cut);
+      dropped += cut;
+      copy.completed = list;
+    } else if (!trimLongestStrategy()) {
+      break;
+    }
     text = stamp();
   }
   // 2) 그래도 길면 부가 정보를 비웁니다.
   if (text.length > SAFE_CELL_CHARS) {
     copy.pending = [];
     copy.slots = Array.isArray(copy.slots) ? copy.slots.slice(0, 20) : [];
+    if (strats) {
+      for (var a = 0; a < strats.length; a++) {
+        if (!strats[a]) continue;
+        strats[a].pending = [];
+        if (Array.isArray(strats[a].slots) && strats[a].slots.length > 20) strats[a].slots = strats[a].slots.slice(0, 20);
+      }
+    }
     if (copy.recent_events) copy.recent_events = [];
     text = stamp();
   }
   // 3) 마지막 수단: 완료 행을 모두 비웁니다. (totals 는 남아 있음)
   if (text.length > MAX_CELL_CHARS) {
+    dropped += list.length + stratListLen();
     list = [];
-    dropped = received;
     copy.completed = list;
+    if (strats) {
+      for (var b = 0; b < strats.length; b++) {
+        if (strats[b]) strats[b].completed = [];
+      }
+    }
     text = stamp();
   }
   return {
@@ -1355,21 +1545,30 @@ function styleHeader_(sheet, row, cols) {
   sheet.setFrozenRows(row);
 }
 
+/** 스냅샷의 전략 목록. 예전(단일 전략) 스냅샷이면 최상위 필드를 s1 하나로 감쌉니다. */
+function strategyEntries_(snap) {
+  if (Array.isArray(snap.strategies) && snap.strategies.length) return snap.strategies;
+  if (!snap.strategy || !snap.strategy.seed_krw) return [];
+  return [{
+    id: 's1', name: defaultSlotName_('s1'),
+    strategy: snap.strategy || {},
+    slots: Array.isArray(snap.slots) ? snap.slots : [],
+    active: Array.isArray(snap.active) ? snap.active : [],
+    pending: Array.isArray(snap.pending) ? snap.pending : []
+  }];
+}
+
 function renderActiveTab_(book, snap) {
   var sheet = ensureSheet_(book, ACTIVE_SHEET_NAME);
   sheet.clear();
   sheet.setFrozenRows(0);
 
-  var strat = snap.strategy || {};
   var ticker = snap.ticker || {};
   var account = snap.account || {};
   var price = num_(ticker.price, 0);
-  var slots = Array.isArray(snap.slots) ? snap.slots : [];
-  var active = Array.isArray(snap.active) ? snap.active : [];
-  var activeByRound = {};
-  active.forEach(function (a) { activeByRound[a.round] = a; });
+  var entries = strategyEntries_(snap);
 
-  sheet.getRange('A1').setValue('USDT 세븐 스플릿 · 진행 중').setFontWeight('bold').setFontSize(14);
+  sheet.getRange('A1').setValue('USDT 세븐 스플릿 · 진행 중 (전략 ' + entries.length + '/' + MAX_STRATEGIES + ')').setFontWeight('bold').setFontSize(14);
   sheet.getRange('A2').setValue(
     '마지막 동기화 ' + formatKst_(new Date()) + ' (KST)' +
     ' · 모드 ' + (snap.mode === 'dry_run' ? '모의(DRY-RUN)' : '실전') +
@@ -1380,42 +1579,57 @@ function renderActiveTab_(book, snap) {
     (snap.status_detail ? ' · ' + snap.status_detail : '')
   ).setFontColor('#6B7280');
 
-  var header = ['회차', '상태', '매수선(원)', '매수가(원)', '보유 수량(USDT)', '목표 매도가(원)', '매수 시각', '매입 원화(원)', '현재 평가(원)', '평가 손익(원)', '사이클'];
+  var header = ['전략', '회차', '상태', '매수선(원)', '매수가(원)', '보유 수량(USDT)', '목표 매도가(원)', '매수 시각', '매입 원화(원)', '현재 평가(원)', '평가 손익(원)', '사이클'];
   sheet.getRange(4, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 4, header.length);
 
-  if (!slots.length) {
+  if (!entries.length) {
     sheet.getRange('A5').setValue('표시할 회차가 없습니다.').setFontColor('#9CA3AF');
     return;
   }
 
-  var rows = slots.map(function (s) {
-    var holding = s.state === 'holding';
-    var a = activeByRound[s.round] || null;
-    var qty = num_(s.qty, 0);
-    var buyPrice = num_(s.buy_price, 0);
-    var cost = holding && a ? num_(a.cost_krw, 0) : 0;
-    var value = holding ? qty * price : 0;
-    var pnl = holding ? value - cost : 0;
-    var reserving = (s.state === 'pending' || s.state === 'buying');
-    return [
-      s.round,
-      stateLabel_(s.state),
-      num_(s.level, 0),
-      holding ? buyPrice : (s.order_price ? num_(s.order_price, 0) : ''),
-      holding ? qty : '',
-      holding ? num_(s.sell_price, 0) : '',
-      holding ? isoToKstText_(s.buy_at) : '',
-      holding ? Math.round(cost) : (reserving ? Math.round(num_(strat.round_krw, 0)) : ''),
-      holding ? Math.round(value) : '',
-      holding ? Math.round(pnl) : '',
-      num_(s.cycle, 0)
-    ];
+  var rows = [];
+  entries.forEach(function (ent) {
+    var slots = Array.isArray(ent.slots) ? ent.slots : [];
+    var active = Array.isArray(ent.active) ? ent.active : [];
+    var activeByRound = {};
+    active.forEach(function (a) { activeByRound[a.round] = a; });
+    var roundKrw = num_(ent.strategy && ent.strategy.round_krw, 0);
+    var label = slotLabel_(ent.id, ent.name);
+    slots.forEach(function (s) {
+      var holding = s.state === 'holding';
+      var shortRow = activeByRound[s.round] || null;
+      var isShort = s.state === 'short_open' || s.state === 'short_selling';
+      var a = holding ? shortRow : null;
+      var qty = num_(s.qty, 0);
+      var buyPrice = num_(s.buy_price, 0);
+      var cost = holding && a ? num_(a.cost_krw, 0) : 0;
+      var value = holding ? qty * price : 0;
+      var pnl = holding ? value - cost : 0;
+      var reserving = (s.state === 'pending' || s.state === 'buying');
+      var target = '';
+      if (holding) target = num_(s.sell_price, 0);
+      else if (isShort && shortRow) target = num_(shortRow.short_rebuy_target, 0);
+      rows.push([
+        label,
+        s.round,
+        stateLabel_(s.state),
+        num_(s.level, 0),
+        holding ? buyPrice : (s.order_price ? num_(s.order_price, 0) : ''),
+        holding ? qty : '',
+        target,
+        holding ? isoToKstText_(s.buy_at) : '',
+        holding ? Math.round(cost) : (reserving ? Math.round(roundKrw) : ''),
+        holding ? Math.round(value) : '',
+        holding ? Math.round(pnl) : '',
+        num_(s.cycle, 0)
+      ]);
+    });
   });
   sheet.getRange(5, 1, rows.length, header.length).setValues(rows);
-  sheet.getRange(5, 5, rows.length, 1).setNumberFormat('#,##0.########');
-  sheet.getRange(5, 8, rows.length, 3).setNumberFormat('#,##0');
-  [70, 130, 96, 96, 130, 116, 150, 110, 110, 110, 64].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+  sheet.getRange(5, 6, rows.length, 1).setNumberFormat('#,##0.########');
+  sheet.getRange(5, 9, rows.length, 3).setNumberFormat('#,##0');
+  [130, 70, 130, 96, 96, 130, 116, 150, 110, 110, 110, 64].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
 }
 
 function renderDoneTab_(book, snap) {
@@ -1427,6 +1641,10 @@ function renderDoneTab_(book, snap) {
   var totals = snap.totals || {};
   var shownPnl = 0;
   list.forEach(function (c) { shownPnl += num_(c.pnl_krw, 0); });
+  var nameById = {};
+  if (Array.isArray(snap.strategies)) {
+    snap.strategies.forEach(function (s) { if (s && s.id) nameById[s.id] = s.name; });
+  }
 
   sheet.getRange('A1').setValue('USDT 세븐 스플릿 · 완료').setFontWeight('bold').setFontSize(14);
   sheet.getRange('A2').setValue(
@@ -1437,7 +1655,7 @@ function renderDoneTab_(book, snap) {
     ' · 전체 모의 ' + signedWonText_(totals.paper_pnl_krw || 0) + ' (' + num_(totals.paper_count, 0) + '건)'
   ).setFontColor('#6B7280');
 
-  var header = ['매도일', '매도 시각', '회차', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(USDT)', '매입 원화(원)', '매도 금액(원)', '수수료(원)', '확정 손익(원)', '수익률(%)'];
+  var header = ['전략', '매도일', '매도 시각', '회차', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(USDT)', '매입 원화(원)', '매도 금액(원)', '수수료(원)', '확정 손익(원)', '수익률(%)'];
   sheet.getRange(4, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 4, header.length);
 
@@ -1447,7 +1665,10 @@ function renderDoneTab_(book, snap) {
   }
 
   var rows = list.map(function (c) {
+    var slotId = c.slot || 's1';
+    var slotName = c.slot_name || nameById[slotId] || '';
     return [
+      slotLabel_(slotId, slotName),
       c.sell_date || '',
       isoToKstText_(c.sell_at),
       num_(c.round, 0),
@@ -1464,10 +1685,10 @@ function renderDoneTab_(book, snap) {
     ];
   });
   sheet.getRange(5, 1, rows.length, header.length).setValues(rows);
-  sheet.getRange(5, 8, rows.length, 1).setNumberFormat('#,##0.########');
-  sheet.getRange(5, 9, rows.length, 4).setNumberFormat('#,##0');
-  sheet.getRange(5, 13, rows.length, 1).setNumberFormat('0.00');
-  [92, 150, 56, 56, 92, 96, 96, 120, 110, 110, 90, 110, 84].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+  sheet.getRange(5, 9, rows.length, 1).setNumberFormat('#,##0.########');
+  sheet.getRange(5, 10, rows.length, 4).setNumberFormat('#,##0');
+  sheet.getRange(5, 14, rows.length, 1).setNumberFormat('0.00');
+  [130, 92, 150, 56, 56, 92, 96, 96, 120, 110, 110, 90, 110, 84].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
 }
 </script>
 
@@ -1482,14 +1703,18 @@ function renderDoneTab_(book, snap) {
   var SECRET_KEY = 'cu7_sync_secret';   // '이 기기 브라우저에만 기억' — 이 브라우저의 localStorage 에만 저장(URL·링크에 절대 넣지 않음)
   var TAB_SESSION_KEY = 'cu7_tab';
   var REFRESH_MS = 20000;
+  var SLOTS = ['s1', 's2', 's3'];               // 동시에 운용할 수 있는 독립 전략 슬롯 (최대 3개)
+  var SLOT_LABELS = { s1: 'S1', s2: 'S2', s3: 'S3' };
+  var DEFAULT_SLOT_NAMES = { s1: '전략 1', s2: '전략 2', s3: '전략 3' };
 
-  var state = { tab: 'status', doneFrom: '', doneTo: '' };
+  var state = { tab: 'status', doneFrom: '', doneTo: '', activeSlot: 'all', statusSlot: 'all', doneSlot: 'all' };
   var snap = null;        // 현재 표시 중인 스냅샷 (실제 또는 데모)
-  var remoteConfig = null; // Apps Script doGet 응답의 원격 전략 설정(config)
+  var remoteConfigs = { s1: null, s2: null, s3: null }; // 슬롯별 원격 전략 설정 (Apps Script → { s1, s2, s3 })
   var isDemo = false;
   var liveTicker = null;  // {price,best_bid,best_ask,ts} — Apps Script 프록시가 조회한 코인원 실시간 시세
   var tickerSource = '';  // 'coinone' | 'bot' | ''
   var sync = { url: '', kind: 'off', detail: '', lastAt: null, pullSeq: 0, busy: false, timer: null };
+  var sheetSlot = 's1';
 
   /* ---------- 형식 도우미 ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -1559,6 +1784,77 @@ function renderDoneTab_(book, snap) {
     return Math.round(diff / 86400) + '일 전';
   }
 
+  /* ---------- 전략 슬롯 도우미 ---------- */
+  function normalizeSlotId(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    return SLOTS.indexOf(s) >= 0 ? s : '';
+  }
+  function slotShort(id) { return SLOT_LABELS[id] || 'S1'; }
+  function slotOf(x) { return (x && SLOT_LABELS[x.slot]) ? x.slot : 's1'; }
+  function withSlot(x, id) {
+    if (!x || x.slot) return x;
+    var c = {};
+    for (var k in x) { if (Object.prototype.hasOwnProperty.call(x, k)) c[k] = x[k]; }
+    c.slot = id;
+    return c;
+  }
+  function setRemoteConfigsFromResponse(data) {
+    if (!data || typeof data !== 'object') return;
+    var cfgs = (data.configs && typeof data.configs === 'object') ? data.configs : null;
+    if (!cfgs && ('config' in data)) cfgs = { s1: data.config || null, s2: null, s3: null };
+    if (!cfgs) return;
+    var out = { s1: null, s2: null, s3: null };
+    SLOTS.forEach(function (id) {
+      var c = cfgs[id];
+      out[id] = (c && typeof c === 'object') ? c : null;
+    });
+    remoteConfigs = out;
+  }
+  function getStrategies() {
+    if (!snap) return [];
+    if (Array.isArray(snap.strategies)) return snap.strategies;
+    // 예전 단일 전략 스냅샷이면 s1 하나로 감싸서 똑같이 다룹니다.
+    if (snap.strategy && snap.strategy.seed_krw) {
+      var toMap = function (list) { return (list || []).map(function (x) { return withSlot(x, 's1'); }); };
+      return [{
+        id: 's1', name: '전략 1', configured: true,
+        status: snap.status, status_detail: snap.status_detail || '',
+        running: !!(snap.remote && snap.remote.running),
+        dry_run: snap.mode === 'dry_run' || snap.dry_run === true, mode: snap.mode,
+        remote: snap.remote || {}, strategy: snap.strategy, market: snap.market,
+        account: snap.account, metrics: snap.metrics, slots: snap.slots || [],
+        active: toMap(snap.active), pending: toMap(snap.pending),
+        completed: toMap(snap.completed), totals: snap.totals || {}
+      }];
+    }
+    return [];
+  }
+  function strategyById(id) {
+    var list = getStrategies();
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; }
+    return null;
+  }
+  function configuredSlotIds() {
+    var ids = [];
+    SLOTS.forEach(function (id) {
+      if (remoteConfigs[id] || strategyById(id)) ids.push(id);
+    });
+    return ids;
+  }
+  function nextEmptySlot() {
+    for (var i = 0; i < SLOTS.length; i++) {
+      if (!remoteConfigs[SLOTS[i]] && !strategyById(SLOTS[i])) return SLOTS[i];
+    }
+    return null;
+  }
+  function slotNameOf(id, fallback) {
+    var cfg = remoteConfigs[id];
+    if (cfg && cfg.name) return String(cfg.name);
+    var ent = strategyById(id);
+    if (ent && ent.name) return String(ent.name);
+    return fallback || DEFAULT_SLOT_NAMES[id] || '';
+  }
+
   /* ---------- 상태 읽기 도우미 ---------- */
   function currentPrice() {
     if (liveTicker && num(liveTicker.price) > 0) return num(liveTicker.price);
@@ -1585,10 +1881,6 @@ function renderDoneTab_(book, snap) {
   }
 
   function allCompleted() { return snap && Array.isArray(snap.completed) ? snap.completed : []; }
-  function statsCompleted() {
-    var dry = isDryMode();
-    return allCompleted().filter(function (c) { return !!c.dry_run === dry; });
-  }
   function filterByRange(list, from, to) {
     var invalid = !!(from && to && from > to);
     if (invalid) return { valid: false, items: [] };
@@ -1602,11 +1894,38 @@ function renderDoneTab_(book, snap) {
     return String(b.sell_at || b.sell_date || '').localeCompare(String(a.sell_at || a.sell_date || '')) ||
       String(b.id || '').localeCompare(String(a.id || ''));
   }
-  function doneRangeStats() {
-    var res = filterByRange(statsCompleted(), state.doneFrom, state.doneTo);
+  function isDryForFilter(filter) {
+    if (filter === 'all') return isDryMode();
+    var ent = strategyById(filter);
+    if (ent) return (ent.dry_run === true || ent.mode === 'dry_run');
+    var cfg = remoteConfigs[filter];
+    return cfg ? cfg.dry_run !== false : isDryMode();
+  }
+  function statsCompletedFor(filter) {
+    var dry = isDryForFilter(filter);
+    return allCompleted().filter(function (c) {
+      if (!!c.dry_run !== dry) return false;
+      if (filter === 'all') return true;
+      return slotOf(c) === filter;
+    });
+  }
+  function seedFor(filter) {
+    if (filter === 'all') {
+      var sum = 0, any = false;
+      getStrategies().forEach(function (ent) { var s = num(ent.strategy && ent.strategy.seed_krw); if (s > 0) { sum += s; any = true; } });
+      if (any) return sum;
+      return num(snap && snap.strategy && snap.strategy.seed_krw);
+    }
+    var ent = strategyById(filter);
+    if (ent && ent.strategy && num(ent.strategy.seed_krw) > 0) return num(ent.strategy.seed_krw);
+    var cfg = remoteConfigs[filter];
+    return cfg ? num(cfg.seed_krw) : 0;
+  }
+  function doneRangeStatsFor(filter) {
+    var res = filterByRange(statsCompletedFor(filter), state.doneFrom, state.doneTo);
     var cost = 0, pnl = 0;
     res.items.forEach(function (c) { cost += num(c.cost_krw); pnl += num(c.pnl_krw); });
-    var seed = num(snap && snap.strategy && snap.strategy.seed_krw);
+    var seed = seedFor(filter);
     var pct = seed > 0 ? pnl / seed * 100 : null;
     var days = 0;
     if (res.valid) {
@@ -1624,12 +1943,38 @@ function renderDoneTab_(book, snap) {
     return { valid: res.valid, count: res.items.length, cost: cost, pnl: pnl, pct: pct, days: days, annualPct: annual, seed: seed, items: res.items };
   }
 
-  function summary() {
+  function activeListFor(filter) {
+    if (filter === 'all') {
+      var out = [];
+      getStrategies().forEach(function (ent) {
+        (ent.active || []).forEach(function (a) { out.push(withSlot(a, ent.id)); });
+      });
+      return out;
+    }
+    var ent = strategyById(filter);
+    return ent ? (ent.active || []).map(function (a) { return withSlot(a, filter); }) : [];
+  }
+  function pendingListFor(filter) {
+    if (filter === 'all') {
+      var out = [];
+      getStrategies().forEach(function (ent) {
+        (ent.pending || []).forEach(function (p) { out.push(withSlot(p, ent.id)); });
+      });
+      return out;
+    }
+    var ent = strategyById(filter);
+    return ent ? (ent.pending || []).map(function (p) { return withSlot(p, filter); }) : [];
+  }
+  function accountFor(filter) {
+    if (filter === 'all') return (snap && snap.account) ? snap.account : {};
+    var ent = strategyById(filter);
+    if (ent && ent.account) return ent.account;
+    return {};
+  }
+  function summaryFor(filter) {
     var s = snap || {};
-    var strat = s.strategy || {};
-    var seed = num(strat.seed_krw);
+    var actives = activeListFor(filter);
     var price = currentPrice();
-    var actives = Array.isArray(s.active) ? s.active : [];
     var qty = 0, cost = 0, buyValue = 0;
     actives.forEach(function (a) {
       if (a.short) return;  // 공매도 진행중 행은 보유 평가에서 제외
@@ -1640,16 +1985,25 @@ function renderDoneTab_(book, snap) {
     });
     var value = qty * price;
     var pnl = actives.length ? value - cost : 0;
+    var seed = seedFor(filter);
     var pnlPct = seed > 0 ? (pnl / seed * 100) : null;
-    var pending = (Array.isArray(s.pending) ? s.pending : []).filter(function (p) { return p.state === 'pending' || p.state === 'buying'; });
+    var pending = pendingListFor(filter).filter(function (p) { return p.state === 'pending' || p.state === 'buying'; });
     var levels = pending.map(function (p) { return num(p.level); }).filter(function (v) { return v > 0; });
     var below = levels.filter(function (v) { return price > 0 && v < price; });
     var nextBuy = below.length ? Math.max.apply(null, below) : (levels.length ? Math.max.apply(null, levels) : null);
     var lowest = levels.length ? Math.min.apply(null, levels) : null;
+    var roundWon = 0;
+    if (filter === 'all') {
+      var rs = getStrategies().map(function (ent) { return num(ent.strategy && ent.strategy.round_krw); }).filter(function (v) { return v > 0; });
+      roundWon = rs.length ? Math.min.apply(null, rs) : num(s.strategy && s.strategy.round_krw);
+    } else {
+      var ent1 = strategyById(filter);
+      roundWon = ent1 ? num(ent1.strategy && ent1.strategy.round_krw) : 0;
+    }
     return {
       seed: seed, price: price, qty: qty, cost: cost, value: value, pnl: pnl, pnlPct: pnlPct,
       avg: qty > 0 ? buyValue / qty : 0, pending: pending, nextBuy: nextBuy, lowest: lowest,
-      roundWon: num(strat.round_krw), account: s.account || {}
+      roundWon: roundWon, account: accountFor(filter), actives: actives
     };
   }
 
@@ -1681,7 +2035,7 @@ function renderDoneTab_(book, snap) {
     var demoBox = $('demoNotice');
     demoBox.hidden = !isDemo;
     if (isDemo) {
-      demoBox.innerHTML = '<b>데모 미리보기</b> — 아직 현황 서버(Apps Script)에 연결되지 않아 예시 데이터를 보여 주고 있어요. [설정] 탭에서 웹 앱 주소를 연결하면 실제 봇 현황이 표시됩니다.';
+      demoBox.innerHTML = '<b>데모 미리보기</b> — 아직 현황 서버(Apps Script)에 연결되지 않아 예시 데이터(전략 2개: S1 30분할 ±1원 · S2 10분할 ±3원)를 보여 주고 있어요. [설정] 탭에서 웹 앱 주소를 연결하면 실제 봇 현황이 표시됩니다.';
     }
 
     var ipBox = $('ipNotice');
@@ -1692,22 +2046,45 @@ function renderDoneTab_(book, snap) {
       ipBox.innerHTML =
         '<div class="ip-line">⚠️ 코인원 IP 차단 (error_code 10) · 요청 IP ' + esc(ip.request_ip || '확인 불가') +
         (ip.since ? ' · ' + esc(fmtDateTime(ip.since)) + ' 감지' : '') + '</div>' +
-        '<span class="notice-sub">코인원 &gt; Open API &gt; 통합 API 관리 &gt; 개인용 API 에서 이 IPv4 주소를 허용 IP에 추가하면 봇이 자동으로 거래를 재개합니다. (키당 최대 5개)</span>';
+        '<span class="notice-sub">실행 중인 모든 전략이 멈춰 있어요. 코인원 &gt; Open API &gt; 통합 API 관리 &gt; 개인용 API 에서 이 IPv4 주소를 허용 IP에 추가하면 봇이 자동으로 거래를 재개합니다. (키당 최대 5개)</span>';
     }
+  }
+
+  /* ---------- 렌더: 슬롯 필터 필 ---------- */
+  function pillHtml(id, label, on) {
+    return '<button type="button" class="pill-btn' + (on ? ' active' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-slot="' + esc(id) + '">' + esc(label) + '</button>';
+  }
+  function renderSlotPills(containerId, selected, opts) {
+    var el = $(containerId);
+    if (!el) return;
+    opts = opts || {};
+    var ids = configuredSlotIds();
+    var html = pillHtml('all', '전체', selected === 'all');
+    ids.forEach(function (id) { html += pillHtml(id, slotShort(id), selected === id); });
+    if (opts.allowAdd) {
+      var next = nextEmptySlot();
+      if (next) html += '<button type="button" class="pill-btn pill-add" data-slot-add="' + esc(next) + '" aria-label="전략 추가">＋ 전략 추가</button>';
+    }
+    el.innerHTML = html;
+  }
+  function normalizeSlotSelection(key) {
+    if (state[key] !== 'all' && configuredSlotIds().indexOf(state[key]) < 0) state[key] = 'all';
   }
 
   /* ---------- 렌더: 현황 요약 ---------- */
   function renderSummary() {
     var s = snap;
-    var sum = summary();
+    var filter = state.statusSlot;
+    var sum = summaryFor(filter);
     var strat = (s && s.strategy) || {};
     var acc = sum.account || {};
+    var scopeTxt = filter === 'all' ? '' : ' · ' + slotShort(filter) + ' ' + slotNameOf(filter);
 
-    $('heroSub').textContent = 'KRW-USDT · 현재가 ' + (sum.price > 0 ? fmtInt(sum.price) + '원' : '—') + ' 기준' +
+    $('heroSub').textContent = 'KRW-USDT · 현재가 ' + (sum.price > 0 ? fmtInt(sum.price) + '원' : '—') + ' 기준' + scopeTxt +
       (isDemo ? ' · 데모' : '');
 
     var heroBig = $('heroBig'), heroUnit = $('heroBigUnit');
-    if (!s || !s.active || !s.active.length) {
+    if (!s || !sum.actives.length) {
       heroBig.textContent = '—';
       heroUnit.textContent = '';
       heroBig.className = '';
@@ -1730,10 +2107,11 @@ function renderDoneTab_(book, snap) {
     $('heroUsdtSub').textContent = '평가 ' + fmtWon(sum.qty * sum.price) +
       (num(acc.usdt_locked) > 0 ? ' · 매도 주문 중 ' + fmtNum(acc.usdt_locked, 4) : '');
 
-    var longCount = (s && Array.isArray(s.active)) ? s.active.filter(function (a) { return !a.short; }).length : 0;
-    var shortCount = (s && Array.isArray(s.active)) ? s.active.filter(function (a) { return !!a.short; }).length : 0;
+    var longCount = sum.actives.filter(function (a) { return !a.short; }).length;
+    var shortCount = sum.actives.filter(function (a) { return !!a.short; }).length;
     $('heroActive').textContent = (longCount + shortCount) + '회차';
-    $('heroActiveSub').textContent = '대기 ' + sum.pending.length + '건' + (shortCount ? ' · 공매도 ' + shortCount + '건' : '') + ' · 회차당 ' + fmtWon(sum.roundWon);
+    $('heroActiveSub').textContent = '대기 ' + sum.pending.length + '건' + (shortCount ? ' · 공매도 ' + shortCount + '건' : '') +
+      (filter === 'all' ? '' : ' · 회차당 ' + fmtWon(sum.roundWon));
 
     $('heroAvg').textContent = sum.avg > 0 ? fmtInt(sum.avg) + '원' : '—';
     $('heroAvgSub').textContent = '총 매입 ' + fmtWon(sum.cost);
@@ -1765,11 +2143,29 @@ function renderDoneTab_(book, snap) {
     var snapAt = s && (s.generated_at || snapUpdatedAtText());
     $('botSnapshotAt').textContent = snapAt ? fmtDateTime(snapAt) + ' (' + timeAgo(snapAt) + ')' : '—';
 
-    // 전략 요약
-    var levels = (s && Array.isArray(s.slots)) ? s.slots.map(function (x) { return num(x.level); }) : [];
+    // 전략 요약 (선택한 슬롯 또는 전체 전략)
+    var stratHtml = '';
+    var ids = configuredSlotIds();
+    if (!ids.length) {
+      stratHtml = '<div class="empty">아직 설정된 전략이 없습니다.</div>';
+    } else if (filter !== 'all') {
+      var entSel = strategyById(filter);
+      stratHtml = entSel ? strategyKvHtml(entSel) : '<div class="empty">아직 실행 전인 전략입니다.</div>';
+    } else {
+      ids.forEach(function (id) {
+        var ent = strategyById(id);
+        stratHtml += '<div class="cfg-section-title">' + esc(slotShort(id)) + ' · ' + esc(slotNameOf(id)) + '</div>';
+        stratHtml += ent ? strategyKvHtml(ent) : '<div class="empty">아직 실행 전</div>';
+      });
+    }
+    $('statusStrategy').innerHTML = stratHtml;
+  }
+  function strategyKvHtml(ent) {
+    var strat = (ent && ent.strategy) || {};
+    var levels = (ent && Array.isArray(ent.slots)) ? ent.slots.map(function (x) { return num(x.level); }) : [];
     var firstLevel = levels.length ? Math.max.apply(null, levels) : 0;
     var lastLevel = levels.length ? Math.min.apply(null, levels) : 0;
-    $('statusStrategy').innerHTML = [
+    return [
       kv('시드 금액', fmtWon(strat.seed_krw)),
       kv('분할 횟수', isNum(strat.splits) ? fmtInt(strat.splits) + '분할' : '—'),
       kv('회차 금액', fmtWon(strat.round_krw)),
@@ -1786,127 +2182,184 @@ function renderDoneTab_(book, snap) {
     return '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + '</span></div>';
   }
 
-  /* ---------- 렌더: 완료 현황(두 탭 공용) ---------- */
-  function renderDoneStats() {
-    var st = doneRangeStats();
-    var seed = st.seed;
-    $('doneRangeWarn').hidden = st.valid;
-    $('doneRangeLabel').textContent = (state.doneFrom && state.doneTo)
-      ? dateDot(state.doneFrom) + ' ~ ' + dateDot(state.doneTo) + ' · ' + st.days + '일'
-      : '—';
-    var ids = ['donePnl', 'donePnlB'];
-    ids.forEach(function (id) {
-      var el = $(id);
-      if (!st.valid || !st.count) { el.textContent = '—'; el.className = 'stat-v'; return; }
-      el.textContent = fmtSignedWon(st.pnl);
-      el.className = 'stat-v ' + pnlClass(st.pnl);
-    });
-    ['donePct', 'donePctB'].forEach(function (id) {
-      var el = $(id);
-      if (!st.valid || !st.count || st.pct === null) { el.textContent = '—'; el.className = 'stat-v'; return; }
-      el.textContent = fmtPct(st.pct);
-      el.className = 'stat-v ' + pnlClass(st.pct);
-    });
-    ['doneAnnualPct', 'doneAnnualPctB'].forEach(function (id) {
-      var el = $(id);
-      if (!st.valid || !st.count || st.annualPct === null) { el.textContent = '—'; el.className = 'stat-v'; return; }
-      el.textContent = fmtPct(st.annualPct);
-      el.className = 'stat-v ' + pnlClass(st.annualPct);
-    });
-    ['doneAnnualSub', 'doneAnnualSubB'].forEach(function (id) {
-      var el = $(id);
-      el.textContent = (st.valid && st.days > 0)
-        ? ((st.annualPct === null ? '시드 0원 · ' : '') + '기간 ' + st.days + '일 기준' + (isDryMode() ? ' · 모의 체결' : ' · 실전 체결'))
+  /* ---------- 렌더: 완료 현황(현황·완료 탭 공용, 슬롯 필터 반영) ---------- */
+  function applyDoneBlock(filter, ids) {
+    var st = doneRangeStatsFor(filter);
+    if (ids.warn && $(ids.warn)) $(ids.warn).hidden = st.valid;
+    if (ids.label && $(ids.label)) {
+      $(ids.label).textContent = (state.doneFrom && state.doneTo)
+        ? dateDot(state.doneFrom) + ' ~ ' + dateDot(state.doneTo) + ' · ' + st.days + '일'
         : '—';
+    }
+    var pnlEl = $(ids.pnl);
+    if (pnlEl) {
+      if (!st.valid || !st.count) { pnlEl.textContent = '—'; pnlEl.className = 'stat-v'; }
+      else { pnlEl.textContent = fmtSignedWon(st.pnl); pnlEl.className = 'stat-v ' + pnlClass(st.pnl); }
+    }
+    var pctEl = $(ids.pct);
+    if (pctEl) {
+      if (!st.valid || !st.count || st.pct === null) { pctEl.textContent = '—'; pctEl.className = 'stat-v'; }
+      else { pctEl.textContent = fmtPct(st.pct); pctEl.className = 'stat-v ' + pnlClass(st.pct); }
+    }
+    var annualEl = $(ids.annual);
+    if (annualEl) {
+      if (!st.valid || !st.count || st.annualPct === null) { annualEl.textContent = '—'; annualEl.className = 'stat-v'; }
+      else { annualEl.textContent = fmtPct(st.annualPct); annualEl.className = 'stat-v ' + pnlClass(st.annualPct); }
+    }
+    var subEl = $(ids.annualSub);
+    if (subEl) {
+      subEl.textContent = (st.valid && st.days > 0)
+        ? ((st.annualPct === null ? '시드 0원 · ' : '') + '기간 ' + st.days + '일 기준' + (isDryForFilter(filter) ? ' · 모의 체결' : ' · 실전 체결'))
+        : '—';
+    }
+    if (ids.sub && $(ids.sub)) {
+      $(ids.sub).textContent = '완료 ' + st.count + '건' + (isDryForFilter(filter) ? ' (모의)' : '') +
+        (filter === 'all' ? '' : ' · ' + slotShort(filter));
+    }
+    var listEl = ids.list ? $(ids.list) : null;
+    if (listEl) {
+      if (!st.valid) {
+        listEl.innerHTML = '<div class="empty">조회 기간을 확인해 주세요.</div>';
+      } else {
+        var items;
+        if (ids.mode === 'done') {
+          items = filterByRange(allCompleted(), state.doneFrom, state.doneTo).items
+            .filter(function (c) { return filter === 'all' || slotOf(c) === filter; })
+            .sort(compareDoneDesc);
+        } else {
+          items = st.items.slice().sort(compareDoneDesc);
+        }
+        listEl.innerHTML = items.length
+          ? items.map(doneRowHtml).join('')
+          : '<div class="empty">이 기간에 완료된 거래가 없습니다.' + (ids.mode === 'done' ? '<br>매도가 체결되면 여기에 기록됩니다.' : '') + '</div>';
+      }
+    }
+  }
+  function renderDoneStats() {
+    normalizeSlotSelection('statusSlot');
+    normalizeSlotSelection('doneSlot');
+    renderSlotPills('statusSlotPills', state.statusSlot, {});
+    renderSlotPills('doneSlotPills', state.doneSlot, {});
+    applyDoneBlock(state.statusSlot, {
+      pnl: 'donePnl', pct: 'donePct', annual: 'doneAnnualPct', annualSub: 'doneAnnualSub',
+      sub: 'doneSub', list: 'doneRangeList', label: 'doneRangeLabel', warn: null, mode: 'status'
     });
-    $('doneSub').textContent = '완료 ' + st.count + '건' + (isDryMode() ? ' (모의)' : '');
+    applyDoneBlock(state.doneSlot, {
+      pnl: 'donePnlB', pct: 'donePctB', annual: 'doneAnnualPctB', annualSub: 'doneAnnualSubB',
+      sub: 'doneListSub', list: 'doneList', label: null, warn: 'doneRangeWarn', mode: 'done'
+    });
   }
 
-  /* ---------- 원격 전략 설정 상태 (진행 중 탭 카드) ---------- */
-  function remoteConfigApplied() {
-    if (!remoteConfig) return false;
-    if (snap && snap.remote && snap.remote.config_version !== null && snap.remote.config_version !== undefined) {
-      return num(snap.remote.config_version) === num(remoteConfig.config_version);
+  /* ---------- 원격 설정 배지 ---------- */
+  function remoteApplied(id) {
+    var cfg = remoteConfigs[id];
+    if (!cfg) return false;
+    var ent = strategyById(id);
+    if (ent && ent.remote && ent.remote.config_version !== null && ent.remote.config_version !== undefined) {
+      return num(ent.remote.config_version) === num(cfg.config_version);
     }
-    var st = snap && snap.status;
-    return st === 'dry_run' || st === 'running' || st === 'ip_blocked';
+    return false;
   }
-  function strategyBadgeInfo() {
-    var cfg = remoteConfig;
-    var st = snap ? String(snap.status || '') : '';
-    if (!sync.url) return { cls: 'badge', text: '연결 전 (데모)' };
-    if (!cfg) return { cls: 'badge badge-pending', text: '설정 없음 · 실행 전' };
+  function strategyRunBadge(id) {
+    var cfg = remoteConfigs[id];
+    var ent = strategyById(id);
+    if (!cfg) return { cls: 'badge badge-paused', text: '대기 중' };
+    var applied = remoteApplied(id);
     if (cfg.running) {
-      if (remoteConfigApplied()) {
-        return { cls: 'badge badge-run', text: '실행 중 · ' + (cfg.dry_run ? '모의' : '실전') };
-      }
-      return { cls: 'badge badge-paused', text: '실행 요청됨 · 적용 대기' };
+      if (applied) return { cls: 'badge badge-run', text: '실행 중' };
+      return { cls: 'badge badge-paused', text: '실행 요청 · 적용 대기' };
     }
-    if (remoteConfigApplied()) return { cls: 'badge badge-paused', text: '일시정지됨' };
-    if (st === 'paused' || st === 'waiting_config') return { cls: 'badge badge-paused', text: '실행 전 대기' };
+    if (applied || (ent && ent.status === 'paused')) return { cls: 'badge badge-paused', text: '일시정지' };
+    if (ent && ent.status === 'waiting_config') return { cls: 'badge badge-paused', text: '대기 중' };
     return { cls: 'badge badge-paused', text: '일시정지 요청 · 적용 대기' };
   }
-  function renderStrategyControl() {
-    var badgeEl = $('strategyBadge');
-    if (!badgeEl) return;
-    var cfg = remoteConfig;
-    var st = snap ? String(snap.status || '') : '';
-    var pinfo = strategyBadgeInfo();
-    badgeEl.textContent = pinfo.text;
-    badgeEl.className = pinfo.cls;
 
-    var summaryEl = $('strategySummary');
-    var noteEl = $('strategyNote');
-    var quickPause = $('quickPauseBtn');
-    var running = !!(cfg && cfg.running);
-    var applied = remoteConfigApplied();
-    if (!cfg) {
-      summaryEl.innerHTML = '<div class="empty">' + (isDemo
-        ? '데모 미리보기라 아직 원격 설정이 없어요.'
-        : '아직 보낸 전략 설정이 없어요.<br>아래 버튼으로 시드·분할·간격을 정하고 실행을 시작하세요.') + '</div>';
-    } else {
-      var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
-      summaryEl.innerHTML = [
-        kv('실행 상태', running ? (applied ? '실행 중' : '실행 요청됨 (봇 적용 대기)') : (applied ? '일시정지됨' : '일시정지 요청됨 (봇 적용 대기)')),
-        kv('시드 금액', fmtWon(cfg.seed_krw)),
-        kv('분할 · 회차 금액', fmtInt(cfg.splits) + '분할 · 회차당 ' + fmtWon(roundWon)),
-        kv('매수 / 매도 간격', fmtNum(cfg.buy_step_krw, 0) + '원 / +' + fmtNum(cfg.sell_step_krw, 0) + '원'),
-        kv('기준가', cfg.base_price ? fmtWon(cfg.base_price) : '현재가 자동'),
-        kv('거래 모드', cfg.dry_run ? '모의주문 (DRY-RUN)' : '실전 주문'),
-        kv('자동 기능', (cfg.auto_recenter !== false ? '기준가 상향 켜짐' : '기준가 상향 꺼짐') + ' · ' +
-          (cfg.auto_short_on_full !== false ? '공매도 켜짐' : '공매도 꺼짐') +
-          ' (재매수 간격 ' + fmtNum(cfg.short_rebuy_step_krw || cfg.buy_step_krw, 0) + '원)'),
-        kv('설정 시각', cfg.updated_at ? fmtDateTime(cfg.updated_at) : '—')
-      ].join('');
+  /* ---------- 렌더: 진행 중 (전략 카드 + 회차 목록) ---------- */
+  function strategyCardHtml(id) {
+    var cfg = remoteConfigs[id];
+    var ent = strategyById(id);
+    var name = slotNameOf(id);
+    var run = strategyRunBadge(id);
+    var modeDry = cfg ? cfg.dry_run !== false : (ent ? (ent.dry_run === true || ent.mode === 'dry_run') : true);
+    var st = (cfg || (ent && ent.strategy) || {});
+    var seed = num(st.seed_krw), splits = num(st.splits), buy = num(st.buy_step_krw), sell = num(st.sell_step_krw);
+    var lineSeed = '시드 ' + fmtWon(seed) + ' · ' + fmtInt(splits) + '분할 · 매수 −' + fmtInt(buy) + '원 / 매도 +' + fmtInt(sell) + '원';
+    var heldTxt = '보유 — · 대기 —';
+    var pnlTxt = '확정/평가 수익 —';
+    if (ent) {
+      var m = ent.metrics || {};
+      heldTxt = '보유 ' + fmtInt(num(m.active_count)) + '회차' + (num(m.short_count) ? ' · 공매도 ' + fmtInt(num(m.short_count)) : '') +
+        ' · 대기 ' + fmtInt(num(m.pending_count)) + '건';
+      var dry = (ent.dry_run === true || ent.mode === 'dry_run');
+      var totals = ent.totals || {};
+      var realized = dry ? num(totals.paper_pnl_krw) : num(totals.live_pnl_krw);
+      var unreal = num(m.unrealized_pnl_krw);
+      pnlTxt = '확정 <span class="' + pnlClass(realized) + '">' + fmtSignedWon(realized) + '</span>' +
+        ' · 평가 <span class="' + pnlClass(unreal) + '">' + fmtSignedWon(unreal) + '</span>';
     }
-    quickPause.hidden = !(running && !!sync.url);
+    var running = !!(cfg && cfg.running);
+    var canToggle = !!cfg;
+    return '<div class="strategy-card' + (state.activeSlot === id ? ' is-selected' : '') + '" data-slot="' + esc(id) + '">' +
+      '<div class="sc-top">' +
+        '<span class="badge badge-slot">' + esc(slotShort(id)) + '</span>' +
+        '<span class="sc-name">' + esc(name) + '</span>' +
+        '<span class="badges">' +
+          '<span class="' + run.cls + '">' + esc(run.text) + '</span>' +
+          '<span class="badge ' + (modeDry ? 'badge-paper' : 'badge-run') + '">' + (modeDry ? '모의' : '실전') + '</span>' +
+        '</span>' +
+      '</div>' +
+      '<div class="sc-line">' + esc(lineSeed) + '</div>' +
+      '<div class="sc-line quiet">' + esc(heldTxt) + '</div>' +
+      '<div class="sc-line">' + pnlTxt + '</div>' +
+      '<div class="sc-actions">' +
+        '<button type="button" class="btn subtle btn-sm" data-slot-act="settings" data-slot="' + esc(id) + '">설정</button>' +
+        (canToggle
+          ? '<button type="button" class="btn ' + (running ? 'subtle' : 'primary') + ' btn-sm" data-slot-act="toggle" data-slot="' + esc(id) + '">' + (running ? '일시정지' : '실행') + '</button>'
+          : '<button type="button" class="btn primary btn-sm" data-slot-act="settings" data-slot="' + esc(id) + '">설정·실행</button>') +
+      '</div>' +
+    '</div>';
+  }
+  function updateStrategyNote() {
+    var noteEl = $('strategyNote');
+    if (!noteEl) return;
+    var ids = configuredSlotIds();
     var note;
     if (!sync.url) {
-      note = '데모 미리보기예요. [설정] 탭에서 구글 시트 현황 서버(Apps Script)를 먼저 연결하면 여기서 전략을 바꿔 실행할 수 있어요.';
-    } else if (!cfg) {
-      note = '봇은 실행 전 대기 중이에요. [⚙️ 전략 설정 및 실행]을 누르면 실행 인증 키를 넣고 바로 거래를 시작할 수 있어요.';
-    } else if (running) {
-      if (applied) {
-        note = cfg.dry_run
-          ? '모의주문(DRY-RUN)으로 실행 중이에요. 실제 주문은 나가지 않아요.'
-          : '실전 주문으로 실행 중이에요.';
-        if (st === 'ip_blocked') note += ' (코인원 IP 차단 상태 — [현황] 탭 안내 확인)';
-      } else {
-        note = '실행 요청을 보냈어요. 봇이 다음 확인 때 적용해서 거래를 시작해요.';
-      }
-    } else if (applied || st === 'paused') {
-      note = '일시정지 상태예요 — 새 주문을 내지 않아요. [⚙️ 전략 설정 및 실행]에서 [실행 시작]을 누르면 재개해요.';
+      note = '데모 미리보기예요. [설정] 탭에서 구글 시트 현황 서버(Apps Script)를 먼저 연결하면 여기서 전략을 추가·실행할 수 있어요.';
+    } else if (!ids.length) {
+      note = '봇은 실행 전 대기 중이에요. [＋ 전략 추가]로 첫 전략(최대 3개)을 만들고 실행을 시작하세요.';
+    } else if (state.activeSlot !== 'all') {
+      var ent = strategyById(state.activeSlot);
+      var cfg = remoteConfigs[state.activeSlot];
+      if (ent && ent.status_detail) note = ent.status_detail;
+      else if (cfg && cfg.running) note = '실행 요청됨 — 봇이 다음 확인 때 적용합니다.';
+      else if (cfg) note = '일시정지 상태예요. [실행]을 누르면 재개합니다.';
+      else note = '아직 봇에 적용되기 전이에요.';
     } else {
-      note = '일시정지 요청을 보냈어요. 봇이 다음 확인 때 멈춰요.';
+      var runningN = SLOTS.filter(function (id) { return remoteConfigs[id] && remoteConfigs[id].running; }).length;
+      note = '전략 ' + ids.length + '/3 · 실행 중 ' + runningN + '개 — 전략마다 회차·주문·완료 내역이 완전히 분리돼 있어요. 카드를 누르면 그 전략만 봅니다.';
     }
     noteEl.textContent = note;
   }
+  function renderStrategyCards() {
+    var wrap = $('strategyCards');
+    if (!wrap) return;
+    var ids = configuredSlotIds();
+    if ($('strategyCountLabel')) $('strategyCountLabel').textContent = ids.length + ' / 3';
+    if (!ids.length) {
+      wrap.innerHTML = '<div class="empty">' + (isDemo
+        ? '데모 미리보기라 아직 원격 설정이 없어요.'
+        : '아직 보낸 전략 설정이 없어요.<br>[＋ 전략 추가]로 시드·분할·간격을 정하고 실행을 시작하세요.') + '</div>';
+    } else {
+      wrap.innerHTML = ids.map(strategyCardHtml).join('');
+    }
+    updateStrategyNote();
+  }
 
-  /* ---------- 렌더: 진행 중 ---------- */
-  function nextLevelAfter(round) {
-    if (!snap || !Array.isArray(snap.slots)) return null;
-    for (var i = 0; i < snap.slots.length; i++) {
-      var sl = snap.slots[i];
+  function nextLevelAfter(entry, round) {
+    if (!entry || !Array.isArray(entry.slots)) return null;
+    for (var i = 0; i < entry.slots.length; i++) {
+      var sl = entry.slots[i];
       if (num(sl.round) === num(round) + 1) return num(sl.level);
     }
     return null;
@@ -1925,8 +2378,10 @@ function renderDoneTab_(book, snap) {
     var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
     var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * qty;
     var selling = a.short_state === 'short_selling';
-    return '<button type="button" class="trade-row is-shorting" data-kind="active" data-round="' + esc(a.round) + '">' +
-      '<div class="trade-top"><span class="trade-date">' + esc(a.round) + '회차</span>' +
+    var sid = slotOf(a);
+    return '<button type="button" class="trade-row is-shorting" data-kind="active" data-slot="' + esc(sid) + '" data-round="' + esc(a.round) + '">' +
+      '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
+        '<span class="trade-date">' + esc(a.round) + '회차</span>' +
         '<span class="badges"><span class="badge badge-short">공매도 진행중</span>' +
         (num(a.cycle) > 0 ? '<span class="badge">' + (num(a.cycle) + 1) + '번째 사이클</span>' : '') + '</span>' +
         '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
@@ -1945,16 +2400,18 @@ function renderDoneTab_(book, snap) {
   }
   function activeRowHtml(a) {
     if (a.short) return shortRowHtml(a);
+    var sid = slotOf(a);
     var price = currentPrice();
     var qty = num(a.qty);
     var value = qty * price;
     var cost = num(a.cost_krw);
     var pnl = value - cost;
     var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
-    var nextBuy = nextLevelAfter(a.round);
+    var nextBuy = nextLevelAfter(strategyById(sid), a.round);
     var buyPriceHtml = fmtInt(a.buy_price) + '원' + shortAdjHtml(a.short_total, a.short_count);
-    return '<button type="button" class="trade-row" data-kind="active" data-round="' + esc(a.round) + '">' +
-      '<div class="trade-top"><span class="trade-date">' + esc(a.round) + '회차</span>' +
+    return '<button type="button" class="trade-row" data-kind="active" data-slot="' + esc(sid) + '" data-round="' + esc(a.round) + '">' +
+      '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
+        '<span class="trade-date">' + esc(a.round) + '회차</span>' +
         '<span class="badges"><span class="badge badge-hold">보유 · 매도 대기</span>' +
         (num(a.short_count) > 0 ? '<span class="badge badge-short">공매도</span>' : '') +
         (num(a.cycle) > 0 ? '<span class="badge">' + (num(a.cycle) + 1) + '번째 사이클</span>' : '') + '</span>' +
@@ -1972,14 +2429,17 @@ function renderDoneTab_(book, snap) {
     '</button>';
   }
   function pendingRowHtml(p) {
-    var strat = (snap && snap.strategy) || {};
-    var roundWon = num(strat.round_krw);
+    var sid = slotOf(p);
+    var ent = strategyById(sid);
+    var roundWon = ent ? num(ent.strategy && ent.strategy.round_krw) : num(snap && snap.strategy && snap.strategy.round_krw);
     var lvl = num(p.level);
     var qty = p.order_qty ? num(p.order_qty) : (lvl > 0 ? roundWon / lvl : 0);
-    var stateText = p.state === 'buying' ? (isDryMode() ? '모의 대기' : '주문 걸림') : (isDryMode() ? '모의 대기' : '주문 대기');
-    var badgeCls = p.state === 'buying' && !isDryMode() ? 'badge badge-buying' : 'badge badge-pending';
+    var dry = ent ? (ent.dry_run === true || ent.mode === 'dry_run') : isDryMode();
+    var stateText = p.state === 'buying' ? (dry ? '모의 대기' : '주문 걸림') : (dry ? '모의 대기' : '주문 대기');
+    var badgeCls = p.state === 'buying' && !dry ? 'badge badge-buying' : 'badge badge-pending';
     return '<div class="trade-row is-static pending-row">' +
-      '<div class="trade-top"><span class="trade-date">' + esc(p.round) + '회차</span>' +
+      '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
+        '<span class="trade-date">' + esc(p.round) + '회차</span>' +
         '<span class="badges"><span class="' + badgeCls + '">' + esc(stateText) + '</span></span></div>' +
       '<div class="trade-grid trade-grid-3">' +
         '<span class="trade-cell"><span class="k">매수선</span><span class="v">' + fmtInt(lvl) + '원</span><span class="small quiet">' + (p.order_price && num(p.order_price) !== lvl ? '주문가 ' + fmtInt(p.order_price) + '원' : '') + '</span></span>' +
@@ -1989,35 +2449,47 @@ function renderDoneTab_(book, snap) {
     '</div>';
   }
   function renderActive() {
-    var actives = (snap && Array.isArray(snap.active)) ? snap.active.slice() : [];
+    normalizeSlotSelection('activeSlot');
+    renderSlotPills('activeSlotPills', state.activeSlot, { allowAdd: true });
+    renderStrategyCards();
+    var filter = state.activeSlot;
+    var actives = activeListFor(filter).slice();
     // fx-ledger 와 같이 공매도 진행중 행은 진행 중 목록 맨 아래로 정렬
     actives.sort(function (a, b) {
       var ap = a.short ? 1 : 0, bp = b.short ? 1 : 0;
       if (ap !== bp) return ap - bp;
+      var so = SLOTS.indexOf(slotOf(a)) - SLOTS.indexOf(slotOf(b));
+      if (so !== 0) return so;
       return num(a.round) - num(b.round);
     });
     var shortN = actives.filter(function (a) { return !!a.short; }).length;
-    $('activeSub').textContent = actives.length + '회차' + (shortN ? ' · 공매도 ' + shortN : '');
+    $('activeSub').textContent = actives.length + '회차' + (shortN ? ' · 공매도 ' + shortN : '') +
+      (filter === 'all' ? '' : ' · ' + slotShort(filter));
     $('activeList').innerHTML = actives.length
       ? actives.map(activeRowHtml).join('')
       : '<div class="empty">보유 중인 회차가 없습니다.<br>매수선에 시세가 닿아 체결되면 여기에 표시됩니다.</div>';
 
-    var pending = (snap && Array.isArray(snap.pending)) ? snap.pending.slice() : [];
-    pending.sort(function (a, b) { return num(b.level) - num(a.level); });
-    $('pendingSub').textContent = pending.length + '건';
+    var pending = pendingListFor(filter).slice();
+    pending.sort(function (a, b) {
+      var so = SLOTS.indexOf(slotOf(a)) - SLOTS.indexOf(slotOf(b));
+      if (so !== 0) return so;
+      return num(b.level) - num(a.level);
+    });
+    $('pendingSub').textContent = pending.length + '건' + (filter === 'all' ? '' : ' · ' + slotShort(filter));
     $('pendingList').innerHTML = pending.length
       ? pending.map(pendingRowHtml).join('')
       : '<div class="empty">대기 중인 매수 주문이 없습니다.</div>';
     $('pendingNote').textContent = isDryMode()
       ? '모의주문(DRY-RUN) 중에는 실제 주문을 내지 않고, 시세가 매수선에 닿는 것만 흉내 내어 기록합니다.'
       : '각 회차는 매수선에 post-only 지정가 매수를 걸어 두고, 체결되면 매수가 + 매도 간격에 매도를 걸어 둡니다.';
-    renderStrategyControl();
   }
 
   /* ---------- 렌더: 완료 ---------- */
   function doneRowHtml(c) {
+    var sid = slotOf(c);
     return '<button type="button" class="trade-row" data-kind="done" data-id="' + esc(c.id) + '">' +
-      '<div class="trade-top"><span class="trade-date">' + dateDot(c.sell_date) + '</span>' +
+      '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
+        '<span class="trade-date">' + dateDot(c.sell_date) + '</span>' +
         '<span class="badges">' +
           (c.dry_run ? '<span class="badge badge-paper">모의</span>' : '') +
           '<span class="badge">' + esc(c.round) + '회차</span>' +
@@ -2031,50 +2503,53 @@ function renderDoneTab_(book, snap) {
       '</div>' +
     '</button>';
   }
-  function renderDoneTab() {
-    var all = allCompleted().slice().sort(compareDoneDesc);
-    var res = filterByRange(all, state.doneFrom, state.doneTo);
-    $('doneListSub').textContent = '완료 ' + res.items.length + '건';
-    var rangeListEl = $('doneRangeList');
-    if (!res.valid) {
-      rangeListEl.innerHTML = '<div class="empty">조회 기간을 확인해 주세요.</div>';
-      $('doneList').innerHTML = '<div class="empty">조회 기간을 확인해 주세요.</div>';
-      return;
-    }
-    var items = res.items.slice().sort(compareDoneDesc);
-    var statsItems = items.filter(function (c) { return !!c.dry_run === isDryMode(); });
-    rangeListEl.innerHTML = statsItems.length
-      ? statsItems.map(doneRowHtml).join('')
-      : '<div class="empty">이 기간에 완료된 거래가 없습니다.</div>';
-    $('doneList').innerHTML = items.length
-      ? items.map(doneRowHtml).join('')
-      : '<div class="empty">이 기간에 완료된 거래가 없습니다.<br>매도가 체결되면 여기에 기록됩니다.</div>';
-  }
 
   /* ---------- 렌더: 설정 ---------- */
   function renderSettings() {
     var s = snap || {};
-    var strat = s.strategy || {};
     var tokens = (s.totals) || {};
-    $('settingsStrategy').innerHTML = [
-      kv('시드 금액', fmtWon(strat.seed_krw)),
-      kv('분할 횟수', isNum(strat.splits) ? fmtInt(strat.splits) + '분할' : '—'),
-      kv('회차 금액', fmtWon(strat.round_krw)),
-      kv('매수 간격', fmtNum(strat.buy_step_krw, 0) + '원'),
-      kv('매도 간격', fmtNum(strat.sell_step_krw, 0) + '원'),
-      kv('기준가', fmtWon(strat.base_price)),
-      kv('1회차 매수선', fmtWon(strat.first_buy_price)),
-      kv('마지막 매수선', fmtWon(strat.last_buy_line)),
-      kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
-      kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
-      kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
-      kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 재매수)'),
-      kv('공매도 재매수 간격', fmtNum(strat.short_rebuy_step_krw || strat.buy_step_krw, 0) + '원' + (strat.short_rebuy_step_custom ? ' (직접 지정)' : ' (= 매수 간격)'))
-    ].join('');
+    var html = '';
+    var ids = configuredSlotIds();
+    ids.forEach(function (id) {
+      var ent = strategyById(id);
+      var cfg = remoteConfigs[id];
+      html += '<div class="cfg-section-title">' + esc(slotShort(id)) + ' · ' + esc(slotNameOf(id)) + '</div>';
+      if (ent && ent.strategy && num(ent.strategy.seed_krw) > 0) {
+        var strat = ent.strategy;
+        html += [
+          kv('시드 금액', fmtWon(strat.seed_krw)),
+          kv('분할 횟수', isNum(strat.splits) ? fmtInt(strat.splits) + '분할' : '—'),
+          kv('회차 금액', fmtWon(strat.round_krw)),
+          kv('매수 간격', fmtNum(strat.buy_step_krw, 0) + '원'),
+          kv('매도 간격', fmtNum(strat.sell_step_krw, 0) + '원'),
+          kv('기준가', fmtWon(strat.base_price)),
+          kv('1회차 매수선', fmtWon(strat.first_buy_price)),
+          kv('마지막 매수선', fmtWon(strat.last_buy_line)),
+          kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
+          kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
+          kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
+          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 재매수)'),
+          kv('공매도 재매수 간격', fmtNum(strat.short_rebuy_step_krw || strat.buy_step_krw, 0) + '원' + (strat.short_rebuy_step_custom ? ' (직접 지정)' : ' (= 매수 간격)'))
+        ].join('');
+      } else if (cfg) {
+        var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
+        html += [
+          kv('실행 상태', cfg.running ? '실행 요청됨 (봇 적용 대기)' : '일시정지'),
+          kv('시드 금액', fmtWon(cfg.seed_krw)),
+          kv('분할 · 회차 금액', fmtInt(cfg.splits) + '분할 · 회차당 ' + fmtWon(roundWon)),
+          kv('매수 / 매도 간격', fmtNum(cfg.buy_step_krw, 0) + '원 / +' + fmtNum(cfg.sell_step_krw, 0) + '원'),
+          kv('거래 모드', cfg.dry_run !== false ? '모의주문 (DRY-RUN)' : '실전 주문')
+        ].join('');
+      } else {
+        html += '<div class="empty">아직 실행 전인 전략입니다.</div>';
+      }
+    });
+    $('settingsStrategy').innerHTML = html || '<div class="empty">설정된 전략이 없습니다.</div>';
     $('settingsBot').innerHTML = [
       kv('데이터 출처', isDemo ? '데모 미리보기 (연결 전)' : '구글 시트 (Apps Script)'),
       kv('모드', isDryMode() ? '모의주문 (DRY-RUN)' : '실전 매매'),
       kv('상태', botStatusInfo().label),
+      kv('전략 슬롯', configuredSlotIds().length + ' / 3'),
       kv('전체 완료 건수', fmtInt(num(tokens.completed_total)) + '건'),
       kv('실전 확정 손익', fmtSignedWon(num(tokens.live_pnl_krw)) + ' (' + fmtInt(num(tokens.live_count)) + '건)'),
       kv('모의 확정 손익', fmtSignedWon(num(tokens.paper_pnl_krw)) + ' (' + fmtInt(num(tokens.paper_count)) + '건)'),
@@ -2090,11 +2565,13 @@ function renderDoneTab_(book, snap) {
   }
 
   function renderAll() {
+    normalizeSlotSelection('statusSlot');
+    normalizeSlotSelection('doneSlot');
+    normalizeSlotSelection('activeSlot');
     renderHeader();
-    renderSummary();
     renderDoneStats();
+    renderSummary();
     renderActive();
-    renderDoneTab();
     renderSettings();
   }
 
@@ -2129,10 +2606,15 @@ function renderDoneTab_(book, snap) {
       (sub ? '<div class="sheet-sub">' + esc(sub) + '</div>' : '') + '</div>' +
       '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button></div>';
   }
-  function openActiveDetail(round) {
+  function openActiveDetail(slotId, round) {
+    var sid = normalizeSlotId(slotId) || 's1';
+    var ent = strategyById(sid);
+    var list = ent ? (ent.active || []) : activeListFor('all');
     var a = null;
-    (snap.active || []).forEach(function (x) { if (num(x.round) === num(round)) a = x; });
+    list.forEach(function (x) { if (num(x.round) === num(round) && slotOf(x) === sid) a = x; });
+    if (!a) list.forEach(function (x) { if (!a && num(x.round) === num(round)) a = x; });
     if (!a) return;
+    var slotPrefix = slotShort(sid) + ' · ';
     if (a.short) {
       var sp = num(a.short_sell_price), target = num(a.short_rebuy_target);
       var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
@@ -2140,9 +2622,10 @@ function renderDoneTab_(book, snap) {
       var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * sqty;
       var before = num(a.buy_price);
       openSheet(
-        sheetHead(a.round + '회차 · 공매도 진행중', '공매도 ' + fmtDateTime(a.short_at) +
+        sheetHead(slotPrefix + a.round + '회차 · 공매도 진행중', '공매도 ' + fmtDateTime(a.short_at) +
           (a.short_state === 'short_selling' ? ' · 매도 주문 체결 대기' : ' · 재매수 주문 대기')) +
         '<div class="kv-list">' +
+          kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid)) +
           kv('공매도 매도가', fmtInt(sp) + '원') +
           kv('목표 재매수가', fmtInt(target) + '원') +
           kv('공매도 수량', fmtNum(sqty, 8) + ' USDT') +
@@ -2158,8 +2641,9 @@ function renderDoneTab_(book, snap) {
     var price = currentPrice();
     var qty = num(a.qty), cost = num(a.cost_krw), value = qty * price, pnl = value - cost;
     openSheet(
-      sheetHead(a.round + '회차 · 보유 중', '매수 ' + fmtDateTime(a.buy_at) + (num(a.cycle) > 0 ? ' · ' + (num(a.cycle) + 1) + '번째 사이클' : '')) +
+      sheetHead(slotPrefix + a.round + '회차 · 보유 중', '매수 ' + fmtDateTime(a.buy_at) + (num(a.cycle) > 0 ? ' · ' + (num(a.cycle) + 1) + '번째 사이클' : '')) +
       '<div class="kv-list">' +
+        kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid)) +
         kv('매수가', fmtInt(a.buy_price) + '원') +
         kv('보유 수량', fmtNum(qty, 8) + ' USDT') +
         kv('목표 매도가', fmtInt(a.sell_price) + '원') +
@@ -2167,7 +2651,7 @@ function renderDoneTab_(book, snap) {
         kv('매입 금액', fmtWon(cost) + (num(a.buy_fee_krw) > 0 ? ' (수수료 ' + fmtWon(a.buy_fee_krw) + ')' : '')) +
         kv('현재 평가', fmtWon(value)) +
         '<div class="kv"><span class="k">평가 손익</span><span class="v ' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(cost > 0 ? pnl / cost * 100 : 0) + ')</span></div>' +
-        kv('다음 매수가', nextLevelAfter(a.round) !== null ? fmtInt(nextLevelAfter(a.round)) + '원' : '—') +
+        kv('다음 매수가', nextLevelAfter(ent, a.round) !== null ? fmtInt(nextLevelAfter(ent, a.round)) + '원' : '—') +
         (num(a.short_count) > 0 ? kv('공매도 평단 조정', (num(a.short_total) > 0 ? '−' : num(a.short_total) < 0 ? '+' : '') + fmtInt(Math.abs(num(a.short_total))) + '원 (' + fmtInt(a.short_count) + '회)') : '') +
       '</div>'
     );
@@ -2176,9 +2660,11 @@ function renderDoneTab_(book, snap) {
     var c = null;
     allCompleted().forEach(function (x) { if (String(x.id) === String(id)) c = x; });
     if (!c) return;
+    var sid = slotOf(c);
     openSheet(
-      sheetHead('완료 · ' + c.round + '회차', (c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at)) +
+      sheetHead(slotShort(sid) + ' · 완료 · ' + c.round + '회차', (c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at)) +
       '<div class="kv-list">' +
+        kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
         kv('매수 시각', fmtDateTime(c.buy_at)) +
         kv('매수 가격', fmtInt(c.buy_price) + '원') +
         kv('매도 가격', fmtInt(c.sell_price) + '원') +
@@ -2209,24 +2695,29 @@ function renderDoneTab_(book, snap) {
     var n = Number(s);
     return isFinite(n) ? n : null;
   }
-  function strategyDefaults() {
-    var cfg = remoteConfig;
-    var strat = (snap && snap.strategy) || {};
-    var seed = cfg ? num(cfg.seed_krw) : (num(strat.seed_krw) || 2500000);
-    var splits = cfg ? num(cfg.splits) : (num(strat.splits) || 10);
-    var buy = cfg ? num(cfg.buy_step_krw) : (num(strat.buy_step_krw) || 3);
-    var sell = cfg ? num(cfg.sell_step_krw) : (num(strat.sell_step_krw) || 3);
-    var basePrice = cfg && cfg.base_price ? num(cfg.base_price) : '';
-    var dry = cfg ? cfg.dry_run !== false : true;
+  function strategyDefaults(slot) {
+    var cfg = remoteConfigs[slot];
+    var ent = strategyById(slot);
+    var base = cfg || (ent && ent.strategy) || {};
+    var has = !!(cfg || ent);
+    var dryVal = cfg ? cfg.dry_run !== false : true;
     var autoRecenter = cfg ? cfg.auto_recenter !== false : true;
     var autoShort = cfg ? cfg.auto_short_on_full !== false : true;
     var shortStep = (cfg && cfg.short_rebuy_step_krw) ? num(cfg.short_rebuy_step_krw) : '';
+    var basePrice = '';
+    if (cfg && cfg.base_price) basePrice = num(cfg.base_price);
+    else if (ent && ent.strategy && ent.strategy.base_price) basePrice = num(ent.strategy.base_price);
+    var name = (cfg && cfg.name) ? String(cfg.name) : ((ent && ent.name) ? String(ent.name) : DEFAULT_SLOT_NAMES[slot]);
     return {
-      seed: Math.round(seed), splits: Math.round(splits), buy: Math.round(buy), sell: Math.round(sell),
-      basePrice: basePrice, dry: dry, autoRecenter: autoRecenter, autoShort: autoShort, shortStep: shortStep
+      seed: (has && base.seed_krw) ? Math.round(num(base.seed_krw)) : 2500000,
+      splits: (has && base.splits) ? Math.round(num(base.splits)) : 10,
+      buy: (has && base.buy_step_krw) ? Math.round(num(base.buy_step_krw)) : 3,
+      sell: (has && base.sell_step_krw) ? Math.round(num(base.sell_step_krw)) : 3,
+      basePrice: basePrice, dry: dryVal, autoRecenter: autoRecenter, autoShort: autoShort,
+      shortStep: shortStep, name: name, exists: !!cfg, running: !!(cfg && cfg.running)
     };
   }
-  function openStrategySheet() {
+  function openStrategySheet(slotId, opts) {
     if (!sync.url) {
       toast('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요');
       setTab('settings');
@@ -2234,12 +2725,31 @@ function renderDoneTab_(book, snap) {
       if (su) su.focus();
       return;
     }
-    var d = strategyDefaults();
-    var running = !!(remoteConfig && remoteConfig.running);
+    opts = opts || {};
+    var slot = normalizeSlotId(slotId) || nextEmptySlot() || 's1';
+    sheetSlot = slot;
+    var d = strategyDefaults(slot);
     var remembered = readRememberedSecret();
+    var secretVal = (opts.keepSecret !== undefined) ? opts.keepSecret : (remembered || '');
+    var rememberOn = ($('cfgRemember') && opts.keepSecret !== undefined) ? !!$('cfgRemember').checked : !!remembered;
+    var slotOptions = SLOTS.map(function (id) {
+      var has = !!(remoteConfigs[id] || strategyById(id));
+      return '<label class="cfg-seg-opt' + (id === slot ? ' is-on' : '') + '" data-slot-opt="' + id + '">' +
+        '<input type="radio" name="cfgSlot" value="' + id + '"' + (id === slot ? ' checked' : '') + '>' +
+        '<span>' + slotShort(id) + (has ? '' : ' · 빈 슬롯') + '</span></label>';
+    }).join('');
     var html =
-      sheetHead('전략 설정 및 실행', '입력한 값으로 봇이 다음 확인 때 전략을 바꿔 실행해요.') +
+      sheetHead('전략 설정 및 실행', '슬롯(S1~S3)마다 독립된 전략을 실행할 수 있어요. 입력한 값으로 봇이 다음 확인 때 적용합니다.') +
       '<div class="cfg-form">' +
+        '<div class="cfg-field">' +
+          '<span class="cfg-label">전략 슬롯 (최대 3개)</span>' +
+          '<div class="cfg-seg cfg-slot-seg" role="radiogroup" aria-label="전략 슬롯 선택">' + slotOptions + '</div>' +
+          '<span class="cfg-hint" id="cfgSlotHint"></span>' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="cfgName">전략 이름</label>' +
+          '<input id="cfgName" type="text" maxlength="40" autocomplete="off" placeholder="예: 30분할 ±1원" value="' + esc(d.name) + '">' +
+        '</div>' +
         '<div class="cfg-field">' +
           '<label class="cfg-label" for="cfgSeed">시드 금액 (원)</label>' +
           '<input id="cfgSeed" type="text" inputmode="numeric" autocomplete="off" value="' + esc(fmtInt(d.seed)) + '">' +
@@ -2278,19 +2788,28 @@ function renderDoneTab_(book, snap) {
         '<div class="cfg-field">' +
           '<label class="cfg-label" for="cfgSecret">실행 인증 키 (SYNC_SECRET)</label>' +
           '<input id="cfgSecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="봇 .env 의 SYNC_SECRET 과 같은 값">' +
-          '<label class="cfg-check"><input type="checkbox" id="cfgRemember"' + (remembered ? ' checked' : '') + '><span>이 기기 브라우저에만 기억</span></label>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgRemember"' + (rememberOn ? ' checked' : '') + '><span>이 기기 브라우저에만 기억</span></label>' +
         '</div>' +
         '<p class="inline-warn" id="cfgError" hidden></p>' +
-        '<div class="cfg-actions' + (running ? ' has-pause' : '') + '" id="cfgActions">' +
+        (d.exists && !d.running ? '<div class="cfg-delete-row"><button type="button" class="btn danger" id="cfgDeleteBtn">🗑️ 이 전략 삭제</button></div>' : '') +
+        '<div class="cfg-actions' + (d.running ? ' has-pause' : '') + '" id="cfgActions">' +
           '<button type="button" class="btn subtle btn-cancel" data-action="close-sheet">취소</button>' +
-          (running ? '<button type="button" class="btn subtle" id="cfgPauseBtn">일시정지</button>' : '') +
+          (d.running ? '<button type="button" class="btn subtle" id="cfgPauseBtn">일시정지</button>' : '') +
           '<button type="button" class="btn primary" id="cfgStartBtn">실행 시작</button>' +
         '</div>' +
         '<p class="form-note">실행 인증 키는 이 화면의 요청 본문으로만 전송되고 URL·링크·저장소에 남지 않아요. \'기억\'을 켜면 이 브라우저의 localStorage 에만 저장돼요.</p>' +
       '</div>';
     openSheet(html);
+    var hintEl = $('cfgSlotHint');
+    if (hintEl) {
+      hintEl.textContent = d.exists
+        ? (d.running
+          ? slotShort(slot) + ' 은 지금 실행 중이에요. 값을 바꿔 [실행 시작]하면 새 설정으로 다시 시작합니다.'
+          : slotShort(slot) + ' 은 일시정지 상태예요. [실행 시작]으로 재개하거나 아래 [이 전략 삭제]로 슬롯을 비울 수 있어요.')
+        : slotShort(slot) + ' 은 빈 슬롯이에요. 설정을 저장하면 새 전략으로 시작합니다.';
+    }
     var secretEl = $('cfgSecret');
-    if (secretEl && remembered) secretEl.value = remembered;
+    if (secretEl && secretVal) secretEl.value = secretVal;
 
     var seedEl = $('cfgSeed');
     seedEl.addEventListener('input', function () {
@@ -2309,12 +2828,23 @@ function renderDoneTab_(book, snap) {
     document.querySelectorAll('#sheet input[name="cfgMode"]').forEach(function (r) {
       r.addEventListener('change', renderStrategyPreview);
     });
+    document.querySelectorAll('#sheet input[name="cfgSlot"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        var sec = $('cfgSecret') ? $('cfgSecret').value : undefined;
+        openStrategySheet(r.value, { keepSecret: sec });
+      });
+    });
     $('cfgStartBtn').addEventListener('click', function () { submitStrategyConfig('start'); });
     var pauseBtn = $('cfgPauseBtn');
     if (pauseBtn) pauseBtn.addEventListener('click', function () { submitStrategyConfig('pause'); });
+    var delBtn = $('cfgDeleteBtn');
+    if (delBtn) delBtn.addEventListener('click', submitDeleteStrategy);
     renderStrategyPreview();
   }
   function readStrategyForm() {
+    var slotEl = document.querySelector('#sheet input[name="cfgSlot"]:checked');
+    var slot = slotEl ? slotEl.value : sheetSlot;
+    var name = $('cfgName') ? String($('cfgName').value || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
     var seedDigits = digitsOnly($('cfgSeed') ? $('cfgSeed').value : '');
     var seed = seedDigits ? Number(seedDigits) : null;
     var splits = parseFormInt($('cfgSplits') ? $('cfgSplits').value : '');
@@ -2331,6 +2861,7 @@ function renderDoneTab_(book, snap) {
     var shortStepText = $('cfgShortStep') ? String($('cfgShortStep').value || '').trim().replace(/,/g, '') : '';
     var shortStep = shortStepText === '' ? null : parseFormInt(shortStepText);
     return {
+      slot: slot, name: name,
       seed: seed, splits: splits, buy: buy, sell: sell, base: base, baseText: baseText, dry: dry,
       secret: secret, remember: remember, autoRecenter: autoRecenter, autoShort: autoShort,
       shortStepText: shortStepText, shortStep: shortStep
@@ -2354,7 +2885,7 @@ function renderDoneTab_(book, snap) {
     }
     var parts = [];
     var round = (f.seed && f.splits && f.splits > 0) ? Math.floor(f.seed / f.splits) : null;
-    parts.push('<div class="k">회차당 주문 금액 (시드 ÷ 분할)</div>');
+    parts.push('<div class="k">' + esc(slotShort(f.slot)) + ' · ' + esc(f.name || DEFAULT_SLOT_NAMES[f.slot]) + ' — 회차당 주문 금액 (시드 ÷ 분할)</div>');
     parts.push('<div class="big">' + (round !== null ? fmtWon(round) : '—') + '</div>');
     if (round !== null && round < 5000) {
       parts.push('<div class="cfg-warn">⚠️ 회차당 금액이 코인원 최소 주문 금액(5,000원)보다 작아요. 시드를 늘리거나 분할 횟수를 줄여 주세요.</div>');
@@ -2377,6 +2908,17 @@ function renderDoneTab_(book, snap) {
     } else {
       parts.push('<div class="lines">기준가와 간격을 입력하면 첫 3개·마지막 매수선을 미리 보여 드려요.' + (auto ? ' (기준가를 비우면 현재가로 자동 설정)' : '') + '</div>');
     }
+    var totalSeed = 0;
+    var totalParts = [];
+    SLOTS.forEach(function (id) {
+      if (id === f.slot) {
+        if (f.seed && f.seed > 0) { totalSeed += f.seed; totalParts.push(slotShort(id) + ' ' + fmtInt(f.seed)); }
+      } else if (remoteConfigs[id]) {
+        totalSeed += num(remoteConfigs[id].seed_krw);
+        totalParts.push(slotShort(id) + ' ' + fmtInt(num(remoteConfigs[id].seed_krw)));
+      }
+    });
+    parts.push('<div class="lines">전체 전략 시드 합계 <b>' + fmtWon(totalSeed) + '</b>' + (totalParts.length > 1 ? ' (' + esc(totalParts.join(' + ')) + ')' : '') + '</div>');
     var shortStepText = (f.shortStep !== null && f.shortStep !== undefined) ? fmtInt(f.shortStep) : fmtInt(f.buy || 0);
     parts.push('<div class="lines">' +
       (f.autoRecenter
@@ -2389,6 +2931,7 @@ function renderDoneTab_(book, snap) {
     pv.innerHTML = parts.join('');
   }
   function validateStrategyForm(f) {
+    if (!normalizeSlotId(f.slot)) return '전략 슬롯은 S1, S2, S3 중 하나여야 해요.';
     if (f.seed === null || !isFinite(f.seed) || f.seed !== Math.floor(f.seed) || f.seed < 10000) return '시드 금액은 10,000원 이상의 정수여야 해요.';
     if (f.splits === null || f.splits < 1 || f.splits > 50) return '분할 횟수는 1~50 사이의 정수여야 해요.';
     if (f.buy === null || f.buy < 1) return '매수 간격은 1원 이상의 정수여야 해요.';
@@ -2403,7 +2946,7 @@ function renderDoneTab_(book, snap) {
     return '';
   }
   function setCfgBusy(busy, workingBtn, workingText) {
-    ['cfgStartBtn', 'cfgPauseBtn'].forEach(function (id) {
+    ['cfgStartBtn', 'cfgPauseBtn', 'cfgDeleteBtn'].forEach(function (id) {
       var el = $(id);
       if (el) el.disabled = !!busy;
     });
@@ -2438,6 +2981,12 @@ function renderDoneTab_(book, snap) {
       });
     });
   }
+  function postErrorMessage(data, err) {
+    var msg = String((err && err.message) ? err.message : (err || ''));
+    if (data && data.error === 'unauthorized') return '실행 인증 키(SYNC_SECRET)가 일치하지 않아요. 봇 .env 의 값과 같은지 확인해 주세요.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '요청을 보내지 못했어요 · 네트워크를 확인해 주세요';
+    return msg || '요청을 처리하지 못했어요';
+  }
   function submitStrategyConfig(command) {
     var f = readStrategyForm();
     if (!sync.url) { showCfgError('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요.'); return; }
@@ -2446,16 +2995,17 @@ function renderDoneTab_(book, snap) {
       if ($('cfgSecret')) $('cfgSecret').focus();
       return;
     }
-    var payload = { secret: f.secret, action: 'set_config', command: command, running: command === 'start' };
+    var payload = { secret: f.secret, action: 'set_strategy', slot: f.slot, command: command, running: command === 'start' };
     if (command === 'start') {
       var vErr = validateStrategyForm(f);
       if (vErr) { showCfgError(vErr); return; }
       if (!f.dry) {
         if (typeof window.confirm === 'function' &&
-            !window.confirm('실전 주문 모드로 실행합니다. 실제 코인원 계정으로 주문이 나갑니다.\n계속할까요?')) {
+            !window.confirm(slotShort(f.slot) + ' 전략을 실전 주문 모드로 실행합니다. 실제 코인원 계정으로 주문이 나갑니다.\n계속할까요?')) {
           return;
         }
       }
+      if (f.name) payload.name = f.name;
       payload.seed_krw = f.seed;
       payload.splits = f.splits;
       payload.buy_step_krw = f.buy;
@@ -2465,167 +3015,271 @@ function renderDoneTab_(book, snap) {
       payload.auto_recenter = f.autoRecenter;
       payload.auto_short_on_full = f.autoShort;
       payload.short_rebuy_step_krw = f.shortStep;
+    } else if (f.name) {
+      payload.name = f.name;
     }
     showCfgError('');
     var workingBtn = command === 'pause' ? $('cfgPauseBtn') : $('cfgStartBtn');
     setCfgBusy(true, workingBtn, command === 'pause' ? '일시정지 보내는 중…' : '실행 시작 보내는 중…');
     postStrategyConfig(payload).then(function (data) {
       setCfgBusy(false, workingBtn);
-      if (!data.ok) {
-        if (data.error === 'unauthorized') {
-          showCfgError('실행 인증 키(SYNC_SECRET)가 일치하지 않아요. 봇 .env 의 값과 같은지 확인해 주세요.');
-        } else {
-          showCfgError(String(data.error || '요청을 처리하지 못했어요'));
-        }
-        return;
-      }
+      if (!data.ok) { showCfgError(postErrorMessage(data)); return; }
       if (f.remember) writeRememberedSecret(f.secret);
       else writeRememberedSecret('');
-      if (data.config && typeof data.config === 'object') remoteConfig = data.config;
+      setRemoteConfigsFromResponse(data);
       closeSheet();
-      toast(command === 'pause' ? '일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요' : '실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요');
+      toast(command === 'pause'
+        ? slotShort(f.slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요'
+        : slotShort(f.slot) + ' 실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요');
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
     }).catch(function (err) {
       setCfgBusy(false, workingBtn);
-      var msg = String(err && err.message ? err.message : err);
-      if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) msg = '요청을 보내지 못했어요 · 네트워크를 확인해 주세요';
-      showCfgError(msg);
+      showCfgError(postErrorMessage(null, err));
     });
   }
-  function quickPause() {
-    if (!remoteConfig || !remoteConfig.running) return;
+  function submitDeleteStrategy() {
+    var f = readStrategyForm();
+    if (!f.secret) {
+      showCfgError('실행 인증 키(SYNC_SECRET)를 입력해 주세요.');
+      if ($('cfgSecret')) $('cfgSecret').focus();
+      return;
+    }
+    var cfg = remoteConfigs[f.slot];
+    if (!cfg || cfg.running) {
+      showCfgError('일시정지된 전략만 삭제할 수 있어요. 먼저 [일시정지]를 눌러 주세요.');
+      return;
+    }
+    if (typeof window.confirm === 'function' &&
+        !window.confirm(slotShort(f.slot) + ' 전략을 삭제할까요?\n현황 서버의 이 전략 설정이 지워지고, 봇은 다음 확인 때 거래를 멈춘 뒤 슬롯을 정리합니다. (실전 주문·보유 회차가 남아 있으면 자동으로 정리하지 않아요)')) {
+      return;
+    }
+    showCfgError('');
+    var btn = $('cfgDeleteBtn');
+    setCfgBusy(true, btn, '삭제 보내는 중…');
+    postStrategyConfig({ secret: f.secret, action: 'delete_strategy', slot: f.slot }).then(function (data) {
+      setCfgBusy(false, btn);
+      if (!data.ok) { showCfgError(postErrorMessage(data)); return; }
+      if (f.remember) writeRememberedSecret(f.secret);
+      setRemoteConfigsFromResponse(data);
+      if (state.activeSlot === f.slot) state.activeSlot = 'all';
+      if (state.statusSlot === f.slot) state.statusSlot = 'all';
+      if (state.doneSlot === f.slot) state.doneSlot = 'all';
+      closeSheet();
+      toast(slotShort(f.slot) + ' 전략을 삭제했어요 · 봇이 다음 확인 때 정리해요');
+      renderAll();
+      setTimeout(function () { refreshAll(false); }, 800);
+    }).catch(function (err) {
+      setCfgBusy(false, btn);
+      showCfgError(postErrorMessage(null, err));
+    });
+  }
+  function quickToggleSlot(slotId) {
+    if (!sync.url) {
+      toast('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요');
+      openStrategySheet(slotId);
+      return;
+    }
+    var slot = normalizeSlotId(slotId) || 's1';
+    var cfg = remoteConfigs[slot];
+    if (!cfg) { openStrategySheet(slot); return; }
     var secret = readRememberedSecret();
     if (!secret) {
-      openStrategySheet();
+      openStrategySheet(slot);
       toast('실행 인증 키(SYNC_SECRET)를 입력해 주세요');
       var el = $('cfgSecret');
       if (el) el.focus();
       return;
     }
-    var btn = $('quickPauseBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '일시정지 보내는 중…'; }
-    postStrategyConfig({ secret: secret, action: 'set_config', command: 'pause', running: false }).then(function (data) {
-      if (btn) { btn.disabled = false; btn.textContent = '일시정지'; }
+    var command = cfg.running ? 'pause' : 'start';
+    postStrategyConfig({ secret: secret, action: 'set_strategy', slot: slot, command: command, running: command === 'start' }).then(function (data) {
       if (!data.ok) {
         if (data.error === 'unauthorized') {
           toast('저장된 실행 인증 키가 일치하지 않아요 · 다시 입력해 주세요');
-          openStrategySheet();
+          openStrategySheet(slot);
         } else {
-          toast('일시정지를 보내지 못했어요: ' + String(data.error || ''));
+          toast((command === 'pause' ? '일시정지' : '실행') + '를 보내지 못했어요: ' + String(data.error || ''));
         }
         return;
       }
-      if (data.config && typeof data.config === 'object') remoteConfig = data.config;
-      toast('일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요');
+      setRemoteConfigsFromResponse(data);
+      toast(command === 'pause'
+        ? slotShort(slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요'
+        : slotShort(slot) + ' 실행을 보냈어요 · 봇이 다음 확인 때 시작해요');
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
     }).catch(function (err) {
-      if (btn) { btn.disabled = false; btn.textContent = '일시정지'; }
-      toast('일시정지를 보내지 못했어요 · ' + syncErrorMessage(err));
+      toast('요청을 보내지 못했어요 · ' + syncErrorMessage(err));
     });
   }
 
-  /* ---------- 데모 데이터 ---------- */
+  /* ---------- 데모 데이터 (전략 2개: S1 30분할 ±1원 · S2 10분할 ±3원) ---------- */
+  function demoRemoteConfigs() {
+    return {
+      s1: { slot: 's1', name: '30분할 ±1원', running: true, command: 'start', seed_krw: 900000, splits: 30,
+            buy_step_krw: 1, sell_step_krw: 1, base_price: 1349, dry_run: true, auto_recenter: true,
+            auto_short_on_full: true, short_rebuy_step_krw: null, config_version: 1001, updated_at: null },
+      s2: { slot: 's2', name: '10분할 ±3원', running: true, command: 'start', seed_krw: 2500000, splits: 10,
+            buy_step_krw: 3, sell_step_krw: 3, base_price: 1349, dry_run: true, auto_recenter: true,
+            auto_short_on_full: true, short_rebuy_step_krw: null, config_version: 1002, updated_at: null },
+      s3: null
+    };
+  }
   function buildDemoSnapshot() {
     var now = new Date();
     function ago(ms) { return new Date(now.getTime() - ms).toISOString(); }
     var price = 1349;
-    var seed = 2500000, splits = 10, roundWon = 250000, buyStep = 3, sellStep = 3;
-    var firstBuy = 1346;
-    var levels = [];
-    for (var i = 0; i < splits; i++) levels.push(firstBuy - buyStep * i);
+    var ticker = { price: price, best_bid: 1348, best_ask: 1349, high: 1352, low: 1348, ts: now.getTime(), updated_at: ago(8000) };
+    var market = { price_unit: 1, qty_decimals: 8, min_order_amount: 5000 };
 
-    function hold(round, buyPrice, buyAt, cycle) {
-      var qty = Math.floor(roundWon / buyPrice * 1e8) / 1e8;
-      var cost = buyPrice * qty;
-      var value = qty * price;
+    function makeEntry(o) {
+      var roundWon = Math.floor(o.seed / o.splits);
+      var firstBuy = o.base - o.buy;
+      var levels = [];
+      for (var i = 0; i < o.splits; i++) levels.push(firstBuy - o.buy * i);
+      var active = [];
+      var slots = [];
+      for (var r = 1; r <= o.splits; r++) {
+        var lv = levels[r - 1];
+        var holdInfo = o.holds && o.holds[r];
+        if (holdInfo) {
+          var bp = holdInfo.buy_price;
+          var qty = Math.floor(roundWon / bp * 1e8) / 1e8;
+          var cost = Math.round(bp * qty * 100) / 100;
+          var value = Math.round(qty * price * 100) / 100;
+          var qtyStr = qty.toFixed(8);
+          slots.push({ round: r, level: lv, state: 'holding', cycle: holdInfo.cycle || 0, buy_price: bp, qty: qtyStr, sell_price: bp + o.sell, buy_at: holdInfo.buy_at, order_price: null });
+          active.push({
+            slot: o.id, slot_name: o.name, round: r, cycle: holdInfo.cycle || 0, qty: qtyStr,
+            buy_price: bp, sell_price: bp + o.sell, buy_at: holdInfo.buy_at, buy_fee_krw: 0,
+            cost_krw: cost, value_krw: value, pnl_krw: Math.round((value - cost) * 100) / 100,
+            pnl_pct: Math.round((value - cost) / cost * 1000000) / 10000, short_total: 0, short_count: 0
+          });
+        } else {
+          slots.push({ round: r, level: lv, state: 'pending', cycle: 0, buy_price: null, qty: null, sell_price: null, buy_at: null, order_price: null });
+        }
+      }
+      var pending = [];
+      slots.forEach(function (s) {
+        if (s.state !== 'holding') pending.push({ slot: o.id, slot_name: o.name, round: s.round, level: s.level, state: 'pending', cycle: 0, order_price: null, order_qty: null });
+      });
+      var completed = (o.completed || []).map(function (c, idx) {
+        var qty = Math.floor(roundWon / c.buy * 1e8) / 1e8;
+        var cost = Math.round(c.buy * qty * 100) / 100;
+        var proceeds = Math.round(c.sell * qty * 100) / 100;
+        var pnl = proceeds - cost;
+        var buyAt = new Date(new Date(c.sell_at).getTime() - 5 * 3600 * 1000).toISOString();
+        return {
+          id: 'demo-' + o.id + '-' + (idx + 1), slot: o.id, slot_name: o.name, round: c.round, cycle: 0,
+          buy_at: buyAt, sell_at: c.sell_at, buy_date: ymdLocal(new Date(buyAt)), sell_date: ymdLocal(new Date(c.sell_at)),
+          buy_price: c.buy, sell_price: c.sell, qty: qty.toFixed(8), cost_krw: cost, proceeds_krw: proceeds, fee_krw: 0,
+          pnl_krw: Math.round(pnl * 100) / 100, pnl_pct: Math.round(pnl / cost * 1000000) / 10000,
+          dry_run: true, short_total: 0, short_count: 0
+        };
+      });
+      var activeQty = 0, activeCost = 0, buyValue = 0;
+      active.forEach(function (a) { activeQty += Number(a.qty); activeCost += a.cost_krw; buyValue += a.buy_price * Number(a.qty); });
+      var pendingReserved = 0;
+      pending.forEach(function (p) { pendingReserved += Math.floor(roundWon / p.level * 1e8) / 1e8 * p.level; });
+      var pnlPaper = 0;
+      completed.forEach(function (c) { pnlPaper += c.pnl_krw; });
+      var krwTotal = o.seed - activeCost + pnlPaper;
+      var unreal = active.length ? activeQty * price - activeCost : 0;
+      var strategy = {
+        seed_krw: o.seed, splits: o.splits, round_krw: roundWon, buy_step_krw: o.buy, sell_step_krw: o.sell,
+        base_price: o.base, first_buy_price: firstBuy, last_buy_line: levels[levels.length - 1],
+        fee_rate_pct: 0, poll_interval_sec: 30, auto_recenter: true, auto_short_on_full: true,
+        short_rebuy_step_krw: o.buy, short_rebuy_step_custom: false, recenter_count: 0
+      };
       return {
-        round: round, cycle: cycle || 0, qty: String(qty.toFixed(8)),
-        buy_price: buyPrice, sell_price: buyPrice + sellStep, buy_at: buyAt,
-        buy_fee_krw: 0, cost_krw: Math.round(cost * 100) / 100,
-        value_krw: Math.round(value * 100) / 100,
-        pnl_krw: Math.round((value - cost) * 100) / 100,
-        pnl_pct: Math.round((value - cost) / cost * 1000000) / 10000
+        id: o.id, name: o.name, configured: true, status: 'dry_run', status_detail: '',
+        running: true, dry_run: true, mode: 'dry_run',
+        remote: { config_version: o.version, running: true, applied_at: ago(60000) },
+        strategy: strategy, market: market,
+        account: {
+          krw_available: Math.round((krwTotal - pendingReserved) * 100) / 100,
+          krw_locked: Math.round(pendingReserved * 100) / 100,
+          krw_total: Math.round(krwTotal * 100) / 100,
+          usdt_available: 0, usdt_locked: Math.round(activeQty * 1e8) / 1e8,
+          usdt_total: Math.round(activeQty * 1e8) / 1e8, source: 'paper', fetched_at: ago(8000)
+        },
+        metrics: {
+          seed_krw: o.seed, active_count: active.length, short_count: 0, pending_count: pending.length,
+          active_qty_usdt: Math.round(activeQty * 1e8) / 1e8, active_cost_krw: Math.round(activeCost * 100) / 100,
+          active_value_krw: Math.round(activeQty * price * 100) / 100,
+          unrealized_pnl_krw: Math.round(unreal * 100) / 100,
+          unrealized_pnl_pct: Math.round(unreal / o.seed * 1000000) / 10000,
+          avg_buy_price: activeQty > 0 ? Math.round(buyValue / activeQty * 100) / 100 : null,
+          remaining_seed_krw: Math.round((o.seed - activeCost) * 100) / 100
+        },
+        slots: slots, active: active, pending: pending, completed: completed,
+        totals: {
+          completed_total: completed.length, live_count: 0, live_pnl_krw: 0, live_fees_krw: 0,
+          paper_count: completed.length, paper_pnl_krw: Math.round(pnlPaper * 100) / 100, paper_fees_krw: 0
+        }
       };
     }
-    function done(round, buyPrice, sellPrice, sellAt, dry) {
-      var qty = Math.floor(roundWon / buyPrice * 1e8) / 1e8;
-      var cost = buyPrice * qty;
-      var proceeds = sellPrice * qty;
-      var pnl = proceeds - cost;
-      var buyAt = new Date(new Date(sellAt).getTime() - 5 * 3600 * 1000).toISOString();
-      return {
-        id: 'demo-' + round + '-' + sellAt.slice(0, 10), round: round, cycle: 0,
-        buy_at: buyAt, sell_at: sellAt,
-        buy_date: ymdLocal(new Date(buyAt)), sell_date: ymdLocal(new Date(sellAt)),
-        buy_price: buyPrice, sell_price: sellPrice, qty: String(qty.toFixed(8)),
-        cost_krw: Math.round(cost * 100) / 100, proceeds_krw: Math.round(proceeds * 100) / 100,
-        fee_krw: 0, pnl_krw: Math.round(pnl * 100) / 100,
-        pnl_pct: Math.round(pnl / cost * 1000000) / 10000, dry_run: !!dry
-      };
-    }
 
-    var active = [
-      hold(1, 1346, ago(3 * 3600 * 1000), 1),
-      hold(2, 1343, ago(55 * 60 * 1000), 0)
-    ];
-    var completed = [
-      done(1, 1340, 1343, ago(1 * 86400 * 1000), true),
-      done(2, 1343, 1346, ago(3 * 86400 * 1000), true),
-      done(1, 1346, 1349, ago(6 * 86400 * 1000), true)
-    ];
-    var slots = [];
-    for (var r = 1; r <= splits; r++) {
-      var lv = levels[r - 1];
-      if (r === 1) slots.push({ round: r, level: lv, state: 'holding', cycle: 1, buy_price: 1346, qty: active[0].qty, sell_price: 1349, buy_at: active[0].buy_at });
-      else if (r === 2) slots.push({ round: r, level: lv, state: 'holding', cycle: 0, buy_price: 1343, qty: active[1].qty, sell_price: 1346, buy_at: active[1].buy_at });
-      else slots.push({ round: r, level: lv, state: 'pending', cycle: 0, buy_price: null, qty: null, sell_price: null, buy_at: null, order_price: null });
-    }
-    var pending = slots.filter(function (s) { return s.state !== 'holding'; }).map(function (s) {
-      return { round: s.round, level: s.level, state: 'pending', cycle: 0, order_price: null, order_qty: null };
+    var s1 = makeEntry({
+      id: 's1', name: '30분할 ±1원', seed: 900000, splits: 30, buy: 1, sell: 1, base: 1349, version: 1001,
+      holds: { 1: { buy_price: 1348, buy_at: ago(3 * 3600 * 1000), cycle: 1 }, 2: { buy_price: 1347, buy_at: ago(55 * 60 * 1000), cycle: 0 } },
+      completed: [
+        { round: 1, buy: 1348, sell: 1349, sell_at: ago(1 * 86400 * 1000) },
+        { round: 2, buy: 1347, sell: 1348, sell_at: ago(2 * 86400 * 1000) },
+        { round: 1, buy: 1348, sell: 1349, sell_at: ago(4 * 86400 * 1000) }
+      ]
     });
-    var activeQty = active.reduce(function (a, x) { return a + Number(x.qty); }, 0);
-    var activeCost = active.reduce(function (a, x) { return a + Number(x.cost_krw); }, 0);
-    var activeBuyValue = active.reduce(function (a, x) { return a + Number(x.buy_price) * Number(x.qty); }, 0);
-    var paperPnl = completed.reduce(function (a, x) { return a + Number(x.pnl_krw); }, 0);
-    var pendingReserved = pending.reduce(function (a, p) { return a + Math.floor(roundWon / p.level * 1e8) / 1e8 * p.level; }, 0);
-    var krwTotal = seed - activeCost + paperPnl;
+    var s2 = makeEntry({
+      id: 's2', name: '10분할 ±3원', seed: 2500000, splits: 10, buy: 3, sell: 3, base: 1349, version: 1002,
+      holds: { 1: { buy_price: 1346, buy_at: ago(5 * 3600 * 1000), cycle: 0 } },
+      completed: [
+        { round: 1, buy: 1346, sell: 1349, sell_at: ago(3 * 86400 * 1000) },
+        { round: 2, buy: 1343, sell: 1346, sell_at: ago(5 * 86400 * 1000) }
+      ]
+    });
+    var entries = [s1, s2];
+
+    // 최상위 합계 (전략 합산)
+    var aggActive = [], aggPending = [], aggCompleted = [];
+    var totals = { completed_total: 0, live_count: 0, live_pnl_krw: 0, live_fees_krw: 0, paper_count: 0, paper_pnl_krw: 0, paper_fees_krw: 0 };
+    var metrics = { seed_krw: 0, active_count: 0, short_count: 0, pending_count: 0, active_qty_usdt: 0, active_cost_krw: 0, active_value_krw: 0, unrealized_pnl_krw: 0, unrealized_pnl_pct: 0, avg_buy_price: null, remaining_seed_krw: 0 };
+    var account = { krw_available: 0, krw_locked: 0, krw_total: 0, usdt_available: 0, usdt_locked: 0, usdt_total: 0, source: 'paper', fetched_at: ago(8000) };
+    entries.forEach(function (ent) {
+      aggActive = aggActive.concat(ent.active);
+      aggPending = aggPending.concat(ent.pending);
+      aggCompleted = aggCompleted.concat(ent.completed);
+      totals.completed_total += ent.totals.completed_total;
+      totals.paper_count += ent.totals.paper_count;
+      totals.paper_pnl_krw += ent.totals.paper_pnl_krw;
+      metrics.seed_krw += ent.metrics.seed_krw;
+      metrics.active_count += ent.metrics.active_count;
+      metrics.pending_count += ent.metrics.pending_count;
+      metrics.active_qty_usdt += ent.metrics.active_qty_usdt;
+      metrics.active_cost_krw += ent.metrics.active_cost_krw;
+      metrics.active_value_krw += ent.metrics.active_value_krw;
+      metrics.unrealized_pnl_krw += ent.metrics.unrealized_pnl_krw;
+      account.krw_available += ent.account.krw_available;
+      account.krw_locked += ent.account.krw_locked;
+      account.krw_total += ent.account.krw_total;
+      account.usdt_total += ent.account.usdt_total;
+    });
+    metrics.unrealized_pnl_pct = Math.round(metrics.unrealized_pnl_krw / metrics.seed_krw * 1000000) / 10000;
+    metrics.avg_buy_price = metrics.active_qty_usdt > 0 ? Math.round((aggActive.reduce(function (a, x) { return a + x.buy_price * Number(x.qty); }, 0)) / metrics.active_qty_usdt * 100) / 100 : null;
+    metrics.remaining_seed_krw = metrics.seed_krw - metrics.active_cost_krw;
+    totals.paper_pnl_krw = Math.round(totals.paper_pnl_krw * 100) / 100;
+    aggCompleted.sort(function (a, b) { return compareDoneDesc(a, b); });
+
     return {
-      schema: 1, app: 'coinone-usdt-bot', demo: true,
+      schema: 2, app: 'coinone-usdt-bot', demo: true,
       generated_at: now.toISOString(), heartbeat_at: new Date(now.getTime() - 12 * 1000).toISOString(),
       mode: 'dry_run', dry_run: true, status: 'dry_run',
       status_detail: '데모 미리보기 데이터입니다. 실제 봇이 연결되면 이 문구가 실제 상태로 바뀝니다.',
       ip_blocked: null,
-      strategy: {
-        seed_krw: seed, splits: splits, round_krw: roundWon, buy_step_krw: buyStep, sell_step_krw: sellStep,
-        base_price: 1349, first_buy_price: firstBuy, last_buy_line: levels[levels.length - 1],
-        fee_rate_pct: 0, poll_interval_sec: 30
-      },
-      market: { price_unit: 1, qty_decimals: 8, min_order_amount: 5000 },
-      ticker: { price: price, best_bid: 1348, best_ask: 1349, high: 1352, low: 1348, ts: now.getTime(), updated_at: ago(8000) },
-      account: {
-        krw_available: Math.round((krwTotal - pendingReserved) * 100) / 100,
-        krw_locked: Math.round(pendingReserved * 100) / 100,
-        krw_total: Math.round(krwTotal * 100) / 100,
-        usdt_available: 0, usdt_locked: Math.round(activeQty * 1e8) / 1e8,
-        usdt_total: Math.round(activeQty * 1e8) / 1e8, source: 'paper', fetched_at: ago(8000)
-      },
-      metrics: {
-        seed_krw: seed, active_count: active.length, pending_count: pending.length,
-        active_qty_usdt: activeQty, active_cost_krw: activeCost,
-        active_value_krw: activeQty * price,
-        unrealized_pnl_krw: Math.round((activeQty * price - activeCost) * 100) / 100,
-        unrealized_pnl_pct: Math.round((activeQty * price - activeCost) / seed * 1000000) / 10000,
-        avg_buy_price: Math.round(activeBuyValue / activeQty * 100) / 100,
-        remaining_seed_krw: seed - activeCost
-      },
-      slots: slots, active: active, pending: pending,
-      completed: completed.slice().reverse(),
-      totals: {
-        completed_total: completed.length, live_count: 0, live_pnl_krw: 0, live_fees_krw: 0,
-        paper_count: completed.length, paper_pnl_krw: Math.round(paperPnl * 100) / 100, paper_fees_krw: 0
-      }
+      remote: s1.remote,
+      strategy: s1.strategy,
+      market: market, ticker: ticker, account: account, metrics: metrics,
+      slots: s1.slots, active: aggActive, pending: aggPending,
+      completed: aggCompleted, totals: totals, strategies: entries
     };
   }
 
@@ -2715,7 +3369,7 @@ function renderDoneTab_(book, snap) {
     return fetchJsonWithFallback(url).then(function (data) {
       if (seq !== sync.pullSeq) return false;
       if (!data || !data.ok) throw new Error((data && data.error) || '현황 서버가 응답을 거부했어요');
-      remoteConfig = (data.config && typeof data.config === 'object') ? data.config : null;
+      setRemoteConfigsFromResponse(data);
       if (data.snapshot && typeof data.snapshot === 'object') {
         snap = data.snapshot;
         isDemo = false;
@@ -2912,6 +3566,22 @@ function renderDoneTab_(book, snap) {
   }
 
   /* ---------- 이벤트 ---------- */
+  function bindSlotPills(containerId, stateKey, onAdd) {
+    var c = $(containerId);
+    if (!c) return;
+    c.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!t) return;
+      if (t.hasAttribute('data-slot-add')) {
+        if (onAdd) onAdd(t.getAttribute('data-slot-add'));
+        return;
+      }
+      var slot = t.getAttribute('data-slot');
+      if (!slot) return;
+      state[stateKey] = slot;
+      renderAll();
+    });
+  }
   function bindEvents() {
     $('themeBtn').addEventListener('click', toggleTheme);
     $('refreshBtn').addEventListener('click', function () { refreshAll(true); });
@@ -2924,15 +3594,33 @@ function renderDoneTab_(book, snap) {
     $('copySyncLinkBtn').addEventListener('click', copySyncLink);
     $('copyAppsScriptBtn').addEventListener('click', copyAppsScript);
     $('syncUrl').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); connectSync(); } });
-    $('openStrategyBtn').addEventListener('click', openStrategySheet);
-    $('quickPauseBtn').addEventListener('click', quickPause);
 
-    $('doneFrom').addEventListener('change', function () { state.doneFrom = this.value || state.doneFrom; renderDoneStats(); renderDoneTab(); });
-    $('doneTo').addEventListener('change', function () { state.doneTo = this.value || state.doneTo; renderDoneStats(); renderDoneTab(); });
+    bindSlotPills('activeSlotPills', 'activeSlot', function (slot) { openStrategySheet(slot); });
+    bindSlotPills('statusSlotPills', 'statusSlot', null);
+    bindSlotPills('doneSlotPills', 'doneSlot', null);
+
+    $('strategyCards').addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-slot-act]') : null;
+      if (btn) {
+        var act = btn.getAttribute('data-slot-act');
+        var slot = btn.getAttribute('data-slot');
+        if (act === 'settings') openStrategySheet(slot);
+        else if (act === 'toggle') quickToggleSlot(slot);
+        return;
+      }
+      var card = ev.target && ev.target.closest ? ev.target.closest('.strategy-card') : null;
+      if (card) {
+        var sid = card.getAttribute('data-slot');
+        if (sid) { state.activeSlot = (state.activeSlot === sid) ? 'all' : sid; renderAll(); }
+      }
+    });
+
+    $('doneFrom').addEventListener('change', function () { state.doneFrom = this.value || state.doneFrom; renderDoneStats(); });
+    $('doneTo').addEventListener('change', function () { state.doneTo = this.value || state.doneTo; renderDoneStats(); });
 
     $('activeList').addEventListener('click', function (ev) {
       var row = ev.target && ev.target.closest ? ev.target.closest('[data-kind="active"]') : null;
-      if (row) openActiveDetail(row.getAttribute('data-round'));
+      if (row) openActiveDetail(row.getAttribute('data-slot'), row.getAttribute('data-round'));
     });
     function doneClick(ev) {
       var row = ev.target && ev.target.closest ? ev.target.closest('[data-kind="done"]') : null;
@@ -2994,6 +3682,7 @@ function renderDoneTab_(book, snap) {
       refreshAll(false);
     } else {
       snap = buildDemoSnapshot();
+      remoteConfigs = demoRemoteConfigs();
       isDemo = true;
       tickerSource = 'bot';
       setSyncState('off');
