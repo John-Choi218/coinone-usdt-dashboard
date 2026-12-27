@@ -3051,7 +3051,7 @@ function renderDoneTab_(book, snap) {
       return;
     }
     if (typeof window.confirm === 'function' &&
-        !window.confirm(slotShort(f.slot) + ' 전략을 삭제할까요?\n현황 서버의 이 전략 설정이 지워지고, 봇은 다음 확인 때 거래를 멈춘 뒤 슬롯을 정리합니다. (실전 주문·보유 회차가 남아 있으면 자동으로 정리하지 않아요)')) {
+        !window.confirm(slotShort(f.slot) + ' 전략을 삭제할까요?\n현황 서버의 이 전략 설정이 지워지면, 봇이 이 전략의 매수·매도·공매도·재매수 미체결 주문을 자동 취소한 뒤 슬롯을 정리합니다.\n이미 체결된 보유 USDT는 손실 방지를 위해 매도하지 않고 코인원에 그대로 둡니다.')) {
       return;
     }
     showCfgError('');
@@ -3066,7 +3066,7 @@ function renderDoneTab_(book, snap) {
       if (state.statusSlot === f.slot) state.statusSlot = 'all';
       if (state.doneSlot === f.slot) state.doneSlot = 'all';
       closeSheet();
-      toast(slotShort(f.slot) + ' 전략을 삭제했어요 · 봇이 다음 확인 때 정리해요');
+      toast('삭제 요청을 보냈어요 — 봇이 걸려 있는 미체결 주문을 취소한 뒤 전략을 지웁니다.');
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
     }).catch(function (err) {
