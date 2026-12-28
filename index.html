@@ -1216,7 +1216,8 @@ function buildConfig_(payload, existing, slot) {
     if (basePrice === null || isNaN(basePrice) || basePrice < 1) {
       throw new Error('기준가 값이 올바르지 않습니다.');
     }
-    if (basePrice - buyStep * splits < 1) {
+    // 1회차 매수선 = 기준가, 2회차부터 기준가 − 매수 간격 … → 마지막 매수선 = 기준가 − 매수 간격 × (분할 − 1)
+    if (basePrice - buyStep * (splits - 1) < 1) {
       throw new Error('기준가가 너무 낮아 마지막 매수선이 1원 미만이 됩니다. 기준가·매수 간격·분할 횟수를 확인하세요.');
     }
   }
@@ -2982,7 +2983,8 @@ function renderDoneTab_(book, snap) {
       if (nLast < 1) parts.push('<div class="cfg-warn">⚠️ 마지막 매수선이 ' + fmtInt(nLast) + '원이 돼요. 매수 간격·분할 횟수를 확인해 주세요.</div>');
       parts.push('<div class="lines">매수 체결 시 목표 매도가 = 매수가 + ' + fmtInt(f.sell || 0) + '원</div>');
     } else if (anchor && anchor > 0 && f.buy && f.buy > 0 && f.splits && f.splits > 0) {
-      var firstBuy = anchor - f.buy;
+      // 1회차 매수선 = 기준가 (기준가 − 매수 간격 아님 — 매도 체결 재설정·자동 기준가 상향과 같은 규칙)
+      var firstBuy = anchor;
       var lines = [];
       var showN = Math.min(3, f.splits);
       for (var i = 0; i < showN; i++) lines.push((i + 1) + '회차 ' + fmtInt(firstBuy - f.buy * i) + '원');
@@ -2990,7 +2992,7 @@ function renderDoneTab_(book, snap) {
       var lineText = lines.join(' · ');
       if (f.splits > 3) lineText += ' … ' + fmtInt(f.splits) + '회차 ' + fmtInt(last) + '원';
       else lineText += ' (마지막 ' + fmtInt(last) + '원)';
-      parts.push('<div class="lines">매수선 (기준가 ' + fmtInt(anchor) + '원' + (auto ? ' · 현재가 자동' : '') + ')<br>' + lineText + '</div>');
+      parts.push('<div class="lines">매수선 (기준가 ' + fmtInt(anchor) + '원' + (auto ? ' · 현재가 자동' : '') + ' · 1회차 = 기준가)<br>' + lineText + '</div>');
       if (last < 1) parts.push('<div class="cfg-warn">⚠️ 마지막 매수선이 ' + fmtInt(last) + '원이 돼요. 기준가·매수 간격·분할 횟수를 확인해 주세요.</div>');
       parts.push('<div class="lines">매수 체결 시 목표 매도가 = 매수가 + ' + fmtInt(f.sell || 0) + '원</div>');
     } else {
@@ -3048,7 +3050,7 @@ function renderDoneTab_(book, snap) {
       if (nLast < 1) return '추가되는 마지막 매수선이 ' + fmtInt(nLast) + '원이 돼요. 매수 간격·분할 횟수를 확인해 주세요.';
     } else {
       var anchor = f.base !== null ? f.base : (currentPrice() > 0 ? Math.floor(currentPrice()) : null);
-      if (anchor && anchor > 0 && anchor - f.buy * f.splits < 1) return '기준가가 너무 낮아 마지막 매수선이 1원 미만이 돼요.';
+      if (anchor && anchor > 0 && anchor - f.buy * (f.splits - 1) < 1) return '기준가가 너무 낮아 마지막 매수선이 1원 미만이 돼요.';
     }
     if (f.shortStepText !== '' && (f.shortStep === null || f.shortStep < 1)) return '공매도 재매수 간격은 1원 이상의 정수로 입력하거나 비워 주세요.';
     if (!f.secret) return '실행 인증 키(SYNC_SECRET)를 입력해 주세요.';
@@ -3256,7 +3258,7 @@ function renderDoneTab_(book, snap) {
 
     function makeEntry(o) {
       var roundWon = Math.floor(o.seed / o.splits);
-      var firstBuy = o.base - o.buy;
+      var firstBuy = o.base;   // 1회차 매수선 = 기준가
       var levels = [];
       for (var i = 0; i < o.splits; i++) levels.push(firstBuy - o.buy * i);
       var active = [];
