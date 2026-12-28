@@ -561,6 +561,7 @@
   .cfg-preview .k { font-size: 11.5px; color: var(--quiet); }
   .cfg-preview .big { font-size: 17px; font-weight: 800; }
   .cfg-preview .lines { font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+  .cfg-preview .lines.append-note { color: var(--text); font-weight: 600; }
   .cfg-warn { font-size: 12px; font-weight: 600; color: var(--warn-text); line-height: 1.45; }
   .cfg-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--quiet); min-height: 32px; cursor: pointer; }
   .cfg-check input { width: 18px; height: 18px; accent-color: var(--key); flex: none; }
@@ -1715,6 +1716,7 @@ function renderDoneTab_(book, snap) {
   var tickerSource = '';  // 'coinone' | 'bot' | ''
   var sync = { url: '', kind: 'off', detail: '', lastAt: null, pullSeq: 0, busy: false, timer: null };
   var sheetSlot = 's1';
+  var sheetFormFlags = { seedManual: false, baseManual: false };  // 전략 설정 시트 입력 수동 수정 여부(회차 추가 자동 계산용)
 
   /* ---------- 형식 도우미 ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -2695,6 +2697,34 @@ function renderDoneTab_(book, snap) {
     var n = Number(s);
     return isFinite(n) ? n : null;
   }
+  function splitProgressFor(slot) {
+    // 그 슬롯에 지금 적용된(봇 스냅샷 우선, 없으면 원격 설정) 분할·회차 금액.
+    // 실행 중 전략은 이 값보다 분할을 줄일 수 없고, 늘리면 새 회차만 끝에 추가됩니다.
+    var ent = strategyById(slot);
+    var cfg = remoteConfigs[slot];
+    var liveStrat = (ent && ent.strategy && num(ent.strategy.splits) > 0) ? ent.strategy : null;
+    var src = liveStrat || cfg || null;
+    if (!src) {
+      return { currentSplits: 0, currentRound: 0, currentSeed: 0, live: false, liveBase: null,
+               buy: null, sell: null, dry: null, lastLevel: null };
+    }
+    var splits = Math.round(num(src.splits));
+    var round = Math.round(num(src.round_krw));
+    if (!round && splits > 0) round = Math.floor(num(src.seed_krw) / splits);
+    var live = !!liveStrat;
+    var dry = live ? (ent.dry_run === true || ent.mode === 'dry_run') : (cfg.dry_run !== false);
+    return {
+      currentSplits: splits > 0 ? splits : 0,
+      currentRound: round,
+      currentSeed: Math.round(num(src.seed_krw)),
+      live: live,
+      liveBase: (num(src.base_price) > 0 ? Math.round(num(src.base_price)) : null),
+      buy: (num(src.buy_step_krw) > 0 ? Math.round(num(src.buy_step_krw)) : null),
+      sell: (num(src.sell_step_krw) > 0 ? Math.round(num(src.sell_step_krw)) : null),
+      dry: dry,
+      lastLevel: (num(src.last_buy_line) > 0 ? Math.round(num(src.last_buy_line)) : null)
+    };
+  }
   function strategyDefaults(slot) {
     var cfg = remoteConfigs[slot];
     var ent = strategyById(slot);
@@ -2704,8 +2734,11 @@ function renderDoneTab_(book, snap) {
     var autoRecenter = cfg ? cfg.auto_recenter !== false : true;
     var autoShort = cfg ? cfg.auto_short_on_full !== false : true;
     var shortStep = (cfg && cfg.short_rebuy_step_krw) ? num(cfg.short_rebuy_step_krw) : '';
+    var prog = splitProgressFor(slot);
     var basePrice = '';
-    if (cfg && cfg.base_price) basePrice = num(cfg.base_price);
+    // 봇에 적용된 전략이 있으면 지금 기준가(auto_recenter 로 올라갔을 수 있음)를 먼저 보여 줍니다.
+    if (prog.live && prog.liveBase) basePrice = prog.liveBase;
+    else if (cfg && cfg.base_price) basePrice = num(cfg.base_price);
     else if (ent && ent.strategy && ent.strategy.base_price) basePrice = num(ent.strategy.base_price);
     var name = (cfg && cfg.name) ? String(cfg.name) : ((ent && ent.name) ? String(ent.name) : DEFAULT_SLOT_NAMES[slot]);
     return {
@@ -2714,7 +2747,10 @@ function renderDoneTab_(book, snap) {
       buy: (has && base.buy_step_krw) ? Math.round(num(base.buy_step_krw)) : 3,
       sell: (has && base.sell_step_krw) ? Math.round(num(base.sell_step_krw)) : 3,
       basePrice: basePrice, dry: dryVal, autoRecenter: autoRecenter, autoShort: autoShort,
-      shortStep: shortStep, name: name, exists: !!cfg, running: !!(cfg && cfg.running)
+      shortStep: shortStep, name: name, exists: !!cfg, running: !!(cfg && cfg.running),
+      currentSplits: prog.currentSplits, currentRound: prog.currentRound, currentSeed: prog.currentSeed,
+      live: prog.live, liveBase: prog.liveBase, currentBuy: prog.buy, currentSell: prog.sell,
+      currentDry: prog.dry, lastLevel: prog.lastLevel
     };
   }
   function openStrategySheet(slotId, opts) {
@@ -2757,7 +2793,10 @@ function renderDoneTab_(book, snap) {
         '</div>' +
         '<div class="cfg-row">' +
           '<div class="cfg-field"><label class="cfg-label" for="cfgSplits">분할 횟수</label>' +
-            '<input id="cfgSplits" type="number" inputmode="numeric" min="1" max="50" step="1" value="' + esc(d.splits) + '"></div>' +
+            '<input id="cfgSplits" type="number" inputmode="numeric" min="' + (d.currentSplits > 0 ? d.currentSplits : 1) + '" max="50" step="1" value="' + esc(d.splits) + '">' +
+            '<span class="cfg-hint" id="cfgSplitsHint">' + esc((d.currentSplits > 0)
+              ? ('실행 중 전략은 회차를 늘릴 수만 있어요 · 저장 시 기존 1~' + d.currentSplits + '회차와 주문은 그대로 두고 끝에만 추가됩니다.')
+              : '') + '</span></div>' +
           '<div class="cfg-field"><label class="cfg-label" for="cfgBuyStep">매수 간격(원)</label>' +
             '<input id="cfgBuyStep" type="number" inputmode="numeric" min="1" step="1" value="' + esc(d.buy) + '"></div>' +
           '<div class="cfg-field"><label class="cfg-label" for="cfgSellStep">매도 간격(원)</label>' +
@@ -2804,20 +2843,44 @@ function renderDoneTab_(book, snap) {
     if (hintEl) {
       hintEl.textContent = d.exists
         ? (d.running
-          ? slotShort(slot) + ' 은 지금 실행 중이에요. 값을 바꿔 [실행 시작]하면 새 설정으로 다시 시작합니다.'
+          ? slotShort(slot) + ' 은 지금 실행 중이에요. 분할 횟수를 늘리면 기존 회차·주문은 두고 끝에만 추가되고, 다른 값을 바꿔 [실행 시작]하면 새 설정으로 다시 시작합니다.'
           : slotShort(slot) + ' 은 일시정지 상태예요. [실행 시작]으로 재개하거나 아래 [이 전략 삭제]로 슬롯을 비울 수 있어요.')
         : slotShort(slot) + ' 은 빈 슬롯이에요. 설정을 저장하면 새 전략으로 시작합니다.';
     }
     var secretEl = $('cfgSecret');
     if (secretEl && secretVal) secretEl.value = secretVal;
 
+    sheetFormFlags = { seedManual: false, baseManual: false };
     var seedEl = $('cfgSeed');
+    function applySplitSeedAuto() {
+      // 분할을 늘리면(수동으로 시드를 고치지 않은 동안) 추가 시드가 반영되도록 시드를 자동 계산합니다.
+      if (sheetFormFlags.seedManual) return;
+      var splitsEl = $('cfgSplits');
+      var sp = splitsEl ? parseFormInt(splitsEl.value) : null;
+      if (sp === null) return;
+      if (d.currentSplits > 0 && sp > d.currentSplits && d.currentRound > 0) {
+        seedEl.value = fmtInt(d.currentRound * sp);
+      } else if (d.currentSplits > 0 && sp === d.currentSplits) {
+        seedEl.value = fmtInt(d.seed);
+      }
+    }
     seedEl.addEventListener('input', function () {
       var digits = digitsOnly(seedEl.value);
       seedEl.value = digits ? fmtInt(Number(digits)) : '';
+      sheetFormFlags.seedManual = true;
       renderStrategyPreview();
     });
-    ['cfgSplits', 'cfgBuyStep', 'cfgSellStep', 'cfgBasePrice', 'cfgShortStep'].forEach(function (id) {
+    var splitsEl = $('cfgSplits');
+    if (splitsEl) splitsEl.addEventListener('input', function () {
+      applySplitSeedAuto();
+      renderStrategyPreview();
+    });
+    var baseInputEl = $('cfgBasePrice');
+    if (baseInputEl) baseInputEl.addEventListener('input', function () {
+      sheetFormFlags.baseManual = true;
+      renderStrategyPreview();
+    });
+    ['cfgBuyStep', 'cfgSellStep', 'cfgShortStep'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener('input', renderStrategyPreview);
     });
@@ -2885,15 +2948,40 @@ function renderDoneTab_(book, snap) {
     }
     var parts = [];
     var round = (f.seed && f.splits && f.splits > 0) ? Math.floor(f.seed / f.splits) : null;
+    var prog = splitProgressFor(f.slot);
+    var curSplits = prog.currentSplits;
+    var isIncrease = !!(curSplits > 0 && f.splits && f.splits > curSplits);
+    var curRound = prog.currentRound || (curSplits > 0 && prog.currentSeed ? Math.floor(prog.currentSeed / curSplits) : 0);
     parts.push('<div class="k">' + esc(slotShort(f.slot)) + ' · ' + esc(f.name || DEFAULT_SLOT_NAMES[f.slot]) + ' — 회차당 주문 금액 (시드 ÷ 분할)</div>');
     parts.push('<div class="big">' + (round !== null ? fmtWon(round) : '—') + '</div>');
     if (round !== null && round < 5000) {
       parts.push('<div class="cfg-warn">⚠️ 회차당 금액이 코인원 최소 주문 금액(5,000원)보다 작아요. 시드를 늘리거나 분할 횟수를 줄여 주세요.</div>');
     }
+    if (isIncrease) {
+      var addedCount = f.splits - curSplits;
+      parts.push('<div class="lines append-note">➕ 회차 추가 — 기존 1~' + fmtInt(curSplits) + '회차와 걸려 있는 주문은 그대로 두고 ' + fmtInt(curSplits + 1) + '~' + fmtInt(f.splits) + '회차를 끝에만 추가합니다.</div>');
+      if (curRound > 0) {
+        var expectedSeed = curRound * f.splits;
+        if (f.seed === expectedSeed) {
+          parts.push('<div class="lines">추가 시드 +' + fmtInt(expectedSeed - prog.currentSeed) + '원 (회차당 ' + fmtInt(curRound) + '원 유지 · 기존 1~' + curSplits + '회차 그대로, ' + (curSplits + 1) + '~' + f.splits + '회차 추가)</div>');
+        } else {
+          parts.push('<div class="cfg-warn">⚠️ 회차를 늘릴 때는 회차당 금액(' + fmtInt(curRound) + '원)을 유지해 주세요. 시드 금액을 ' + fmtWon(expectedSeed) + '으로 맞춰 주세요.</div>');
+        }
+      }
+    }
     var priceNow = currentPrice();
     var auto = f.baseText === '' || f.base === null;
     var anchor = auto ? (priceNow > 0 ? Math.floor(priceNow) : null) : f.base;
-    if (anchor && anchor > 0 && f.buy && f.buy > 0 && f.splits && f.splits > 0) {
+    if (isIncrease && prog.lastLevel && f.buy && f.buy > 0) {
+      var nFirst = prog.lastLevel - f.buy;
+      var nLast = prog.lastLevel - f.buy * (f.splits - curSplits);
+      var addLine = (curSplits + 1) + '회차 ' + fmtInt(nFirst) + '원';
+      if (f.splits - curSplits > 1) addLine += ' … ' + fmtInt(f.splits) + '회차 ' + fmtInt(nLast) + '원';
+      else addLine += ' (마지막 ' + fmtInt(nLast) + '원)';
+      parts.push('<div class="lines">추가 매수선 (기존 마지막 ' + fmtInt(prog.lastLevel) + '원 아래)<br>' + addLine + '</div>');
+      if (nLast < 1) parts.push('<div class="cfg-warn">⚠️ 마지막 매수선이 ' + fmtInt(nLast) + '원이 돼요. 매수 간격·분할 횟수를 확인해 주세요.</div>');
+      parts.push('<div class="lines">매수 체결 시 목표 매도가 = 매수가 + ' + fmtInt(f.sell || 0) + '원</div>');
+    } else if (anchor && anchor > 0 && f.buy && f.buy > 0 && f.splits && f.splits > 0) {
       var firstBuy = anchor - f.buy;
       var lines = [];
       var showN = Math.min(3, f.splits);
@@ -2929,18 +3017,39 @@ function renderDoneTab_(book, snap) {
         ? '전량 매수 시 자동 공매도: 켜짐 — 제일 위 회차를 최우선 매수호가에 매도 → 매도가 − ' + shortStepText + '원에 재매수 (평단 = 기존 평단 − 환차익)'
         : '전량 매수 시 자동 공매도: 꺼짐') + '</div>');
     pv.innerHTML = parts.join('');
+    var startBtn = $('cfgStartBtn');
+    if (startBtn && !startBtn.disabled) startBtn.textContent = isIncrease ? '저장 · 회차 추가' : '실행 시작';
   }
   function validateStrategyForm(f) {
     if (!normalizeSlotId(f.slot)) return '전략 슬롯은 S1, S2, S3 중 하나여야 해요.';
     if (f.seed === null || !isFinite(f.seed) || f.seed !== Math.floor(f.seed) || f.seed < 10000) return '시드 금액은 10,000원 이상의 정수여야 해요.';
     if (f.splits === null || f.splits < 1 || f.splits > 50) return '분할 횟수는 1~50 사이의 정수여야 해요.';
+    var prog = splitProgressFor(f.slot);
+    if (prog.currentSplits > 0 && f.splits < prog.currentSplits) {
+      return '실행 중인 전략은 분할 횟수를 줄일 수 없어요 (현재 ' + fmtInt(prog.currentSplits) + '회차 이상만 입력 가능)';
+    }
+    if (prog.currentSplits > 0 && f.splits > prog.currentSplits) {
+      var curRound = prog.currentRound || Math.floor(prog.currentSeed / prog.currentSplits);
+      if (curRound > 0 && Math.floor(f.seed / f.splits) !== curRound) {
+        return '회차를 늘릴 때는 회차당 금액(' + fmtWon(curRound) + ')을 그대로 유지해야 해요. 시드 금액을 ' + fmtWon(curRound * f.splits) + '으로 맞춰 주세요.';
+      }
+      if (prog.live && prog.buy && f.buy !== prog.buy) return '분할을 늘릴 때는 매수 간격을 그대로 두어야 새 회차만 추가돼요.';
+      if (prog.live && prog.sell && f.sell !== prog.sell) return '분할을 늘릴 때는 매도 간격을 그대로 두어야 새 회차만 추가돼요.';
+      if (prog.live && prog.dry !== null && prog.dry !== undefined && f.dry !== prog.dry) return '분할을 늘릴 때는 거래 모드를 바꿀 수 없어요. 모드를 바꾸려면 먼저 일시정지 후 새 전략으로 시작해 주세요.';
+      if (prog.live && sheetFormFlags.baseManual && f.baseText !== '' && prog.liveBase && f.base !== prog.liveBase) return '분할을 늘릴 때는 기준가를 바꿀 수 없어요 (현재 기준가 ' + fmtInt(prog.liveBase) + '원).';
+    }
     if (f.buy === null || f.buy < 1) return '매수 간격은 1원 이상의 정수여야 해요.';
     if (f.sell === null || f.sell < 1) return '매도 간격은 1원 이상의 정수여야 해요.';
     var round = Math.floor(f.seed / f.splits);
     if (round < 5000) return '회차당 주문 금액(' + fmtWon(round) + ')이 코인원 최소 주문 금액(5,000원)보다 작아요.';
     if (f.baseText !== '' && (f.base === null || f.base < 1)) return '기준가는 1원 이상의 정수로 입력하거나 비워 주세요.';
-    var anchor = f.base !== null ? f.base : (currentPrice() > 0 ? Math.floor(currentPrice()) : null);
-    if (anchor && anchor > 0 && anchor - f.buy * f.splits < 1) return '기준가가 너무 낮아 마지막 매수선이 1원 미만이 돼요.';
+    if (prog.currentSplits > 0 && f.splits > prog.currentSplits && prog.lastLevel && f.buy > 0) {
+      var nLast = prog.lastLevel - f.buy * (f.splits - prog.currentSplits);
+      if (nLast < 1) return '추가되는 마지막 매수선이 ' + fmtInt(nLast) + '원이 돼요. 매수 간격·분할 횟수를 확인해 주세요.';
+    } else {
+      var anchor = f.base !== null ? f.base : (currentPrice() > 0 ? Math.floor(currentPrice()) : null);
+      if (anchor && anchor > 0 && anchor - f.buy * f.splits < 1) return '기준가가 너무 낮아 마지막 매수선이 1원 미만이 돼요.';
+    }
     if (f.shortStepText !== '' && (f.shortStep === null || f.shortStep < 1)) return '공매도 재매수 간격은 1원 이상의 정수로 입력하거나 비워 주세요.';
     if (!f.secret) return '실행 인증 키(SYNC_SECRET)를 입력해 주세요.';
     return '';
@@ -2989,6 +3098,8 @@ function renderDoneTab_(book, snap) {
   }
   function submitStrategyConfig(command) {
     var f = readStrategyForm();
+    var prog = splitProgressFor(f.slot);
+    var isAppend = !!(prog.currentSplits > 0 && f.splits && f.splits > prog.currentSplits);
     if (!sync.url) { showCfgError('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요.'); return; }
     if (!f.secret) {
       showCfgError('실행 인증 키(SYNC_SECRET)를 입력해 주세요.');
@@ -3000,8 +3111,10 @@ function renderDoneTab_(book, snap) {
       var vErr = validateStrategyForm(f);
       if (vErr) { showCfgError(vErr); return; }
       if (!f.dry) {
-        if (typeof window.confirm === 'function' &&
-            !window.confirm(slotShort(f.slot) + ' 전략을 실전 주문 모드로 실행합니다. 실제 코인원 계정으로 주문이 나갑니다.\n계속할까요?')) {
+        var liveConfirm = isAppend
+          ? slotShort(f.slot) + ' 전략의 분할을 ' + prog.currentSplits + ' → ' + f.splits + '회차로 늘려 실전 주문을 계속합니다. 기존 회차와 걸려 있는 주문은 그대로 두고 새 회차만 끝에 추가됩니다.\n계속할까요?'
+          : slotShort(f.slot) + ' 전략을 실전 주문 모드로 실행합니다. 실제 코인원 계정으로 주문이 나갑니다.\n계속할까요?';
+        if (typeof window.confirm === 'function' && !window.confirm(liveConfirm)) {
           return;
         }
       }
@@ -3010,7 +3123,13 @@ function renderDoneTab_(book, snap) {
       payload.splits = f.splits;
       payload.buy_step_krw = f.buy;
       payload.sell_step_krw = f.sell;
-      payload.base_price = f.base !== null ? f.base : null;
+      // 회차 추가인데 기준가를 직접 고치지 않았으면 지금 적용된 기준가(auto_recenter 로 올라갔을 수 있음)를 보내
+      // 봇이 새 전략으로 초기화하지 않고 회차 추가로 처리하게 합니다.
+      var sendBase = f.base !== null ? f.base : null;
+      if (isAppend && !sheetFormFlags.baseManual && prog.live) {
+        sendBase = prog.liveBase ? prog.liveBase : null;
+      }
+      payload.base_price = sendBase;
       payload.dry_run = f.dry;
       payload.auto_recenter = f.autoRecenter;
       payload.auto_short_on_full = f.autoShort;
@@ -3020,7 +3139,8 @@ function renderDoneTab_(book, snap) {
     }
     showCfgError('');
     var workingBtn = command === 'pause' ? $('cfgPauseBtn') : $('cfgStartBtn');
-    setCfgBusy(true, workingBtn, command === 'pause' ? '일시정지 보내는 중…' : '실행 시작 보내는 중…');
+    setCfgBusy(true, workingBtn, command === 'pause' ? '일시정지 보내는 중…'
+      : (isAppend ? '회차 추가 저장 중…' : '실행 시작 보내는 중…'));
     postStrategyConfig(payload).then(function (data) {
       setCfgBusy(false, workingBtn);
       if (!data.ok) { showCfgError(postErrorMessage(data)); return; }
@@ -3030,7 +3150,9 @@ function renderDoneTab_(book, snap) {
       closeSheet();
       toast(command === 'pause'
         ? slotShort(f.slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요'
-        : slotShort(f.slot) + ' 실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요');
+        : (isAppend
+          ? slotShort(f.slot) + ' 회차 추가 설정을 보냈어요 · 봇이 다음 확인 때 기존 회차는 두고 끝에만 추가해요'
+          : slotShort(f.slot) + ' 실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요'));
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
     }).catch(function (err) {
