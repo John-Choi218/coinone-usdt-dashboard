@@ -3285,14 +3285,7 @@ function renderDoneTab_(book, snap) {
     });
   }
 
-  /* ---------- 리스플릿 (Re-split) — 보유분 유지 · 미체결 주문 취소 후 남은 회차 재배치 ---------- */
-  function resplitHeldBuys(slot) {
-    var ent = strategyById(slot);
-    var slots = (ent && Array.isArray(ent.slots)) ? ent.slots : [];
-    var out = [];
-    slots.forEach(function (s) { if (s.state === 'holding' && num(s.buy_price) > 0) out.push(num(s.buy_price)); });
-    return out;
-  }
+  /* ---------- 리스플릿 (Re-split) — [2026-12-30] 전체 균등 재분할 + 평단 중심 대칭 재배치 ---------- */
   function resplitData(slot) {
     var ent = strategyById(slot);
     var cfg = remoteConfigs[slot];
@@ -3353,6 +3346,20 @@ function renderDoneTab_(book, snap) {
       currentSell: num(strat.sell_step_krw) > 0 ? Math.round(num(strat.sell_step_krw)) : (cfg ? Math.round(num(cfg.sell_step_krw)) : 0)
     };
   }
+  function resplitChunkText(plan) {
+    var chunks = plan.chunks || [];
+    if (!chunks.length) return '—';
+    var full = num(plan.roundKrw);
+    var eq = 0, rest = [];
+    chunks.forEach(function (c) { if (Math.abs(c - full) < 0.5) eq += 1; else rest.push(c); });
+    var parts = [];
+    if (eq > 0) parts.push(fmtInt(eq) + '칸 × ' + fmtWon(full));
+    rest.forEach(function (c) {
+      var txt = (Math.abs(c - Math.round(c)) < 0.01) ? (fmtInt(Math.round(c)) + '원') : (fmtNum(c, 2) + '원');
+      parts.push((eq > 0 ? '자투리 1칸 ' : '1칸 ') + txt);
+    });
+    return parts.join(' + ') + ' = 총 ' + fmtInt(chunks.length) + '칸 보유';
+  }
   function computeResplitPlan(slot, seed, splits, buy, sell) {
     var d = resplitData(slot);
     var errors = [];
@@ -3363,32 +3370,87 @@ function renderDoneTab_(book, snap) {
     if (!okInt(sell) || sell < 1) errors.push('매도 간격은 1원 이상의 정수여야 해요.');
     var plan = {
       ok: false, errors: errors, d: d,
+      roundKrw: null, usedHeldSlots: 0, emptyCount: null, chunks: [],
       heldCount: d.heldCount, heldCost: d.heldCost, heldAvg: d.heldAvg,
       remainingSeed: null, remainingRounds: null, perRound: null,
       levels: [], startLine: null, lastLine: null,
-      cancelBuys: d.cancelBuys, cancelSells: d.cancelSells, heldSellPrices: []
+      heldLevels: [], heldSellPrices: [], immediateSells: [],
+      cancelBuys: d.cancelBuys, cancelSells: d.cancelSells
     };
     if (d.short) errors.push('공매도 진행 중인 회차가 있어 지금은 리스플릿할 수 없어요. 공매도가 끝난 뒤 다시 시도해 주세요.');
     if (errors.length) return plan;
-    if (d.heldCount > 0 && splits < d.heldCount) {
-      errors.push('분할 수(' + fmtInt(splits) + ')가 보유 회차 수(' + fmtInt(d.heldCount) + ')보다 작아요. ' + fmtInt(d.heldCount) + '분할 이상으로 입력해 주세요.');
-    }
+    var newRound = Math.floor(seed / splits);
+    plan.roundKrw = newRound;
     var remainingSeed = Math.round((seed - d.heldCost) * 100) / 100;
     plan.remainingSeed = remainingSeed;
     if (remainingSeed < -0.005) {
       errors.push('새 시드(' + fmtWon(seed) + ')가 이미 매입한 원가(' + fmtWon(Math.round(d.heldCost)) + ')보다 작아요. 시드를 늘려 주세요.');
+      return plan;
     }
-    var remainingRounds = splits - d.heldCount;
-    plan.remainingRounds = remainingRounds;
-    if (remainingRounds > 0) {
-      var perRound = Math.floor(Math.max(0, remainingSeed) / remainingRounds);
+    // 1) 보유 원가를 새 회차 기준 금액 단위로 위에서부터 재분할 (자투리 < 5,000원은 직전 칸 흡수)
+    var minOrder = 5000;
+    var chunks = [];
+    if (d.heldQty > 0 && d.heldCost > 0) {
+      if (newRound <= 0) {
+        errors.push('시드 ' + fmtWon(seed) + ' ÷ ' + fmtInt(splits) + '분할 = 회차 기준 금액이 0원이에요. 시드·분할 수를 확인해 주세요.');
+        return plan;
+      }
+      var nFull = Math.floor(d.heldCost / newRound + 1e-9);
+      var rem = Math.round((d.heldCost - nFull * newRound) * 100) / 100;
+      if (nFull >= 1) {
+        for (var i = 0; i < nFull; i++) chunks.push(newRound);
+        if (rem >= minOrder) chunks.push(rem);
+        else if (rem > 0.005) chunks[chunks.length - 1] = Math.round((chunks[chunks.length - 1] + rem) * 100) / 100;
+      } else {
+        chunks.push(Math.round(d.heldCost * 100) / 100);
+      }
+      while (chunks.length > splits) {
+        var tail = chunks.pop();
+        chunks[chunks.length - 1] = Math.round((chunks[chunks.length - 1] + tail) * 100) / 100;
+      }
+    }
+    var usedHeld = chunks.length;
+    var emptyCount = splits - usedHeld;
+    plan.chunks = chunks;
+    plan.usedHeldSlots = usedHeld;
+    plan.emptyCount = emptyCount;
+    // 2) 보유 칸은 부분·전량 구분 없이 항상 전체 평단가 중심 위·아래 대칭 배치 (매입원가 가중평균이 평단에 가장 가까운 정수 조합)
+    if (usedHeld > 0) {
+      var totW = 0, c;
+      for (c = 0; c < chunks.length; c++) totW += chunks[c];
+      var offset = 0;
+      for (c = 0; c < chunks.length; c++) offset += (chunks[c] / totW) * (c * buy);
+      var avg = d.heldCost / d.heldQty;
+      var targetTop = avg + offset;
+      var best = null;
+      for (var cand = Math.floor(targetTop) - 2; cand <= Math.floor(targetTop) + 3; cand++) {
+        var lv = [];
+        for (var q = 0; q < usedHeld; q++) lv.push(cand - buy * q);
+        var wavg = 0;
+        for (var z = 0; z < usedHeld; z++) wavg += (chunks[z] / totW) * lv[z];
+        var dist = Math.abs(wavg - avg);
+        if (best === null || dist < best.dist - 1e-12 || (Math.abs(dist - best.dist) <= 1e-12 && cand < best.levels[0])) {
+          best = { dist: dist, levels: lv, wavg: wavg };
+        }
+      }
+      plan.heldLevels = best.levels;
+      plan.heldAvgAfter = Math.round(best.wavg * 100) / 100;
+      plan.heldSellPrices = best.levels.map(function (v) { return v + sell; });
+      if (best.levels[usedHeld - 1] < 1) {
+        errors.push('평단 중심 대칭 매수선의 최저가(' + fmtInt(best.levels[usedHeld - 1]) + '원)가 1원 미만이 돼요. 매수 간격·분할 수를 확인해 주세요.');
+      }
+    }
+    // 3) 빈 회차: 보유 칸 최저가 − buy_step 부터 아래로 · 회차당 매수 금액 = 남은 시드 ÷ 빈 회차 (최소 5,000원)
+    if (emptyCount > 0) {
+      var perRound = Math.floor(Math.max(0, remainingSeed) / emptyCount);
       plan.perRound = perRound;
-      if (perRound < 5000) {
-        errors.push('남은 시드 ' + fmtWon(Math.round(remainingSeed)) + ' ÷ 남은 ' + fmtInt(remainingRounds) + '회차 = 회차당 ' + fmtWon(perRound) + '이(가) 코인원 최소 주문 금액(5,000원)보다 작아요. 시드를 늘리거나 분할 수를 줄여 주세요.');
+      plan.remainingRounds = emptyCount;
+      if (perRound < minOrder) {
+        errors.push('남은 시드 ' + fmtWon(Math.round(remainingSeed)) + ' ÷ 빈 ' + fmtInt(emptyCount) + '회차 = 회차당 ' + fmtWon(perRound) + '이(가) 코인원 최소 주문 금액(5,000원)보다 작아요. 시드를 늘리거나 분할 수를 줄여 주세요.');
       }
       var anchor = null;
-      if (d.heldCount > 0 && d.minHeldBuy !== null) {
-        anchor = Math.round(d.minHeldBuy - buy);          // 새 매수 시작선 = 가장 낮은 보유 매수가 − 새 매수 간격
+      if (usedHeld > 0) {
+        anchor = plan.heldLevels[usedHeld - 1] - buy;      // 빈 회차 시작선 = 보유 칸 최저가 − 새 매수 간격
       } else {
         anchor = (d.basePrice && d.basePrice > 0) ? d.basePrice : (currentPrice() > 0 ? Math.floor(currentPrice()) : null);
         if (anchor === null) errors.push('기준가를 확인할 수 없어 매수선을 계산하지 못했어요.');
@@ -3396,20 +3458,22 @@ function renderDoneTab_(book, snap) {
       if (anchor !== null) {
         plan.startLine = anchor;
         var levels = [];
-        for (var i = 0; i < remainingRounds; i++) levels.push(Math.round(anchor - buy * i));
+        for (var j = 0; j < emptyCount; j++) levels.push(anchor - buy * j);
         plan.levels = levels;
         plan.lastLine = levels[levels.length - 1];
         if (plan.startLine < 1 || plan.lastLine < 1) {
-          errors.push((d.heldCount > 0 ? '새 ' : '') + '마지막 매수선(' + fmtInt(plan.lastLine) + '원)이 1원 미만이 돼요. 매수 간격·분할 수를 확인해 주세요.');
+          errors.push((usedHeld > 0 ? '새 ' : '') + '마지막 매수선(' + fmtInt(plan.lastLine) + '원)이 1원 미만이 돼요. 매수 간격·분할 수를 확인해 주세요.');
         }
       }
     } else {
-      plan.perRound = Math.floor(seed / splits);      // 남은 회차 0건 — 추가 매수 없음 (기본값은 시드 ÷ 분할)
+      plan.remainingRounds = 0;
+      plan.perRound = null;
     }
-    // 보유 회차 새 매도 목표가 (매수가 + 새 매도 간격)
-    var sellSet = {};
-    resplitHeldBuys(slot).forEach(function (bp) { sellSet[Math.round(bp + sell)] = true; });
-    plan.heldSellPrices = Object.keys(sellSet).map(function (k) { return Number(k); }).sort(function (a, b) { return b - a; });
+    // 현재가 이하 매도 목표가 → 즉시 체결 가능 회차
+    var px = currentPrice();
+    if (usedHeld > 0 && px > 0) {
+      plan.heldSellPrices.forEach(function (sp) { if (sp <= px) plan.immediateSells.push(sp); });
+    }
     plan.ok = errors.length === 0;
     return plan;
   }
@@ -3445,7 +3509,7 @@ function renderDoneTab_(book, snap) {
     var remembered = readRememberedSecret();
     var secretVal = (opts.keepSecret !== undefined) ? opts.keepSecret : (remembered || '');
     var html =
-      sheetHead('리스플릿', '보유분(수량·매입 원가·평단가)은 그대로 두고, 미체결 주문을 취소한 뒤 새 설정으로 다시 배치합니다.') +
+      sheetHead('리스플릿', '보유분(총 수량·매입 원가·평단가)은 그대로 두고, 보유 원가를 새 회차 기준 금액으로 전체 균등 재분할해 평단 중심 대칭으로 다시 배치합니다. 미체결 주문은 전량 취소 후 재접수합니다.') +
       '<div class="cfg-form">' +
         '<div class="cfg-field">' +
           '<span class="cfg-label">대상 전략</span>' +
@@ -3458,7 +3522,7 @@ function renderDoneTab_(book, snap) {
         '</div>' +
         '<div class="cfg-row">' +
           '<div class="cfg-field"><label class="cfg-label" for="rsSplits">분할 수 (회차)</label>' +
-            '<input id="rsSplits" type="number" inputmode="numeric" min="' + Math.max(1, d.heldCount) + '" max="50" step="1" value="' + esc(r.splits) + '"></div>' +
+            '<input id="rsSplits" type="number" inputmode="numeric" min="1" max="50" step="1" value="' + esc(r.splits) + '"></div>' +
           '<div class="cfg-field"><label class="cfg-label" for="rsBuyStep">매수 간격 (원)</label>' +
             '<input id="rsBuyStep" type="number" inputmode="numeric" min="1" step="1" value="' + esc(r.buy) + '"></div>' +
           '<div class="cfg-field"><label class="cfg-label" for="rsSellStep">매도 간격 (원)</label>' +
@@ -3521,29 +3585,50 @@ function renderDoneTab_(book, snap) {
         (d.short ? '<div class="cfg-warn">⚠️ 공매도 진행 중</div>' : '');
     }
     var parts = [];
-    parts.push('<div class="k">리스플릿 미리보기 · ' + esc(slotShort(f.slot)) + ' ' + (d.heldCount > 0 ? '보유 ' + fmtInt(d.heldCount) + '회차 유지' : '보유 0회차') + '</div>');
-    parts.push('<div class="big">새 회차당 금액 ' + (plan.perRound !== null ? fmtWon(plan.perRound) : '—') + '</div>');
-    if (plan.remainingRounds !== null) {
-      parts.push('<div class="lines">' + (plan.remainingRounds > 0
-        ? ('남은 시드 ' + fmtWon(Math.round(plan.remainingSeed)) + ' ÷ 남은 ' + fmtInt(plan.remainingRounds) + '회차')
-        : '남은 회차 0건 — 추가 매수 없이 보유 회차만 유지 (회차당 금액은 기본값)') + '</div>');
+    parts.push('<div class="k">리스플릿 미리보기 · ' + esc(slotShort(f.slot)) + ' ' + (d.heldCount > 0 ? '보유 ' + fmtInt(d.heldCount) + '회차' : '보유 0회차') + '</div>');
+    parts.push('<div class="big">새 회차당 기준 금액 ' + (plan.roundKrw !== null ? fmtWon(plan.roundKrw) : '—') + '</div>');
+    if (plan.roundKrw !== null) {
+      parts.push('<div class="lines">시드 ' + fmtWon(f.seed || 0) + ' ÷ ' + fmtInt(f.splits || 0) + '분할 = 전 회차 기준 금액 ' + fmtWon(plan.roundKrw) + '</div>');
     }
-    if (d.heldCount > 0) {
+    if (plan.usedHeldSlots > 0) {
+      parts.push('<div class="lines">보유 칸 재구성: ' + esc(resplitChunkText(plan)) + ' (' + fmtInt(d.heldCount) + '회차 → ' + fmtInt(plan.usedHeldSlots) + '칸)</div>');
+      var top = plan.heldLevels[0], bottom = plan.heldLevels[plan.usedHeldSlots - 1];
+      var symRange = (plan.usedHeldSlots === 1)
+        ? ('1회차 ' + fmtInt(top) + '원')
+        : ('1회차 ' + fmtInt(top) + '원 ~ ' + fmtInt(plan.usedHeldSlots) + '회차 ' + fmtInt(bottom) + '원');
+      parts.push('<div class="lines">평단 중심 대칭 배치: ' + symRange + ' (매수 간격 −' + fmtInt(f.buy || 0) + '원)</div>');
+      var sellTxt = plan.heldSellPrices.length === 1
+        ? (fmtInt(plan.heldSellPrices[0]) + '원')
+        : (fmtInt(plan.heldSellPrices[0]) + '원 ~ ' + fmtInt(plan.heldSellPrices[plan.heldSellPrices.length - 1]) + '원');
+      parts.push('<div class="lines">보유 매도 목표가 = 매수가 + ' + fmtInt(f.sell || 0) + '원 (' + sellTxt + ', 매도 ' + fmtInt(plan.usedHeldSlots) + '건 재접수)</div>');
       var avgTxt = d.heldAvg !== null ? (fmtNum(d.heldAvg, 2) + '원') : '—';
-      parts.push('<div class="lines">보유 평단가: ' + avgTxt + ' → ' + avgTxt + ' (동일)</div>');
-      parts.push('<div class="lines">보유 회차: buy_price·수량·매입 원가 ' + fmtWon(Math.round(d.heldCost)) + ' 그대로 유지' +
-        (plan.heldSellPrices.length ? ' · 새 매도 목표가 ' + plan.heldSellPrices.map(function (v) { return fmtInt(v) + '원'; }).join(' · ') + ' (매도 간격 +' + fmtInt(f.sell || 0) + '원)' : '') + '</div>');
+      parts.push('<div class="lines">전체 평단가: ' + avgTxt + ' → ' + avgTxt + ' (동일) · 원래 총 매입 원가 ' + fmtWon(Math.round(d.heldCost)) +
+        ' · 총 수량 ' + fmtNum(d.heldQty, 8) + ' USDT 그대로 보존</div>');
+      var px = currentPrice();
+      if (px > 0) {
+        if (plan.immediateSells.length > 0) {
+          parts.push('<div class="cfg-warn">⚠️ 현재가 ' + fmtNum(px, 2) + '원 이하 매도 목표가 ' + fmtInt(plan.immediateSells.length) + '건 — 즉시 체결 가능 (체결되면 손익이 위 회차로 이관되고 원화가 확보됩니다)</div>');
+        } else {
+          parts.push('<div class="lines">현재가 ' + fmtNum(px, 2) + '원 이하 매도 목표가 없음 — 지금은 즉시 체결되는 회차가 없어요</div>');
+        }
+      }
+    } else if (d.heldCount > 0) {
+      var avgTxt0 = d.heldAvg !== null ? (fmtNum(d.heldAvg, 2) + '원') : '—';
+      parts.push('<div class="lines">전체 평단가: ' + avgTxt0 + ' → ' + avgTxt0 + ' (동일) · 원래 총 매입 원가 ' + fmtWon(Math.round(d.heldCost)) + ' · 총 수량 ' + fmtNum(d.heldQty, 8) + ' USDT 그대로 보존</div>');
     } else {
-      parts.push('<div class="lines">보유 평단가: 보유 0회차 (해당 없음)</div>');
+      parts.push('<div class="lines">보유 평단가: 보유 0회차 (해당 없음) · 기준가부터 전 회차를 새로 배치</div>');
     }
     parts.push('<div class="lines">취소될 미체결 주문: 매수 ' + fmtInt(plan.cancelBuys) + '건 · 매도 ' + fmtInt(plan.cancelSells) + '건 (합계 ' + fmtInt(plan.cancelBuys + plan.cancelSells) + '건)' + (d.live ? '' : ' · 모의주문은 거래소 주문 없음') + '</div>');
     if (plan.remainingRounds === 0) {
-      parts.push('<div class="lines rs-range">새 매수선 범위: 남은 회차 0건 — 추가 매수 없음</div>');
-    } else if (plan.startLine !== null && plan.lastLine !== null) {
-      parts.push('<div class="lines rs-range">새 매수선 범위: ' + fmtInt(plan.startLine) + '원 ~ ' + fmtInt(plan.lastLine) + '원 (' + fmtInt(plan.remainingRounds) + '회차)</div>');
-      parts.push('<div class="lines">새 매수 시작선 ' + fmtInt(plan.startLine) + '원 = ' + (d.heldCount > 0
-        ? ('가장 낮은 보유 매수가 ' + fmtInt(d.minHeldBuy) + '원 − ' + fmtInt(f.buy) + '원')
-        : ('기준가 ' + fmtInt((d.basePrice && d.basePrice > 0) ? d.basePrice : Math.floor(currentPrice())) + '원')) + ' · 매수 간격 −' + fmtInt(f.buy) + '원</div>');
+      parts.push('<div class="lines rs-range">빈 회차 없음 — 추가 매수 없이 보유 칸만 유지</div>');
+    } else if (plan.remainingRounds !== null && plan.remainingRounds !== undefined) {
+      parts.push('<div class="lines">남은 시드 ' + fmtWon(Math.round(plan.remainingSeed)) + ' → 빈 ' + fmtInt(plan.remainingRounds) + '회차 (회차당 ' + fmtWon(plan.perRound) + ')</div>');
+      if (plan.startLine !== null && plan.lastLine !== null) {
+        parts.push('<div class="lines rs-range">새 매수선 범위: ' + fmtInt(plan.startLine) + '원 ~ ' + fmtInt(plan.lastLine) + '원 (' + fmtInt(plan.remainingRounds) + '회차)</div>');
+        parts.push('<div class="lines">새 매수 시작선 ' + fmtInt(plan.startLine) + '원 = ' + (plan.usedHeldSlots > 0
+          ? ('보유 칸 최저 매수가 ' + fmtInt(plan.heldLevels[plan.usedHeldSlots - 1]) + '원 − ' + fmtInt(f.buy) + '원')
+          : ('기준가 ' + fmtInt((d.basePrice && d.basePrice > 0) ? d.basePrice : Math.floor(currentPrice())) + '원')) + ' · 매수 간격 −' + fmtInt(f.buy) + '원</div>');
+      }
     }
     plan.errors.forEach(function (e) { parts.push('<div class="cfg-warn">⚠️ ' + esc(e) + '</div>'); });
     if (!resplitServerReady()) {
@@ -3587,10 +3672,27 @@ function renderDoneTab_(book, snap) {
       return;
     }
     if (plan.d.live) {
-      var msg = slotShort(f.slot) + ' 리스플릿을 실행할까요?\n' +
-        '· 실제 코인원 계정에서 미체결 주문 매수 ' + fmtInt(plan.cancelBuys) + '건 · 매도 ' + fmtInt(plan.cancelSells) + '건을 취소합니다.\n' +
-        '· 보유 ' + fmtInt(plan.d.heldCount) + '회차(평단 그대로)는 새 매도 간격 +' + fmtInt(f.sell) + '원으로 다시 걸고, 남은 ' + fmtInt(plan.remainingRounds) + '회차는 회차당 ' + fmtWon(plan.perRound) + '으로 다시 겁니다.';
-      if (typeof window.confirm === 'function' && !window.confirm(msg)) return;
+      var lines = [
+        slotShort(f.slot) + ' 리스플릿을 실행할까요?',
+        '· 실제 코인원 계정에서 미체결 주문 매수 ' + fmtInt(plan.cancelBuys) + '건 · 매도 ' + fmtInt(plan.cancelSells) + '건을 취소합니다.'
+      ];
+      if (plan.usedHeldSlots > 0) {
+        var symMsg = plan.usedHeldSlots === 1
+          ? ('1회차 ' + fmtInt(plan.heldLevels[0]) + '원')
+          : ('1회차 ' + fmtInt(plan.heldLevels[0]) + '원 ~ ' + fmtInt(plan.usedHeldSlots) + '회차 ' + fmtInt(plan.heldLevels[plan.usedHeldSlots - 1]) + '원');
+        lines.push('· 보유 ' + fmtInt(plan.d.heldCount) + '회차 → ' + fmtInt(plan.usedHeldSlots) + '칸 균등 재분할(총 원가·수량·평단 그대로) — 평단 중심 대칭 ' + symMsg + ', 매도 목표가 = 매수가 + ' + fmtInt(f.sell || 0) + '원으로 다시 겁니다.');
+      } else {
+        lines.push('· 보유 0회차 — 기준가 ' + fmtInt(plan.d.basePrice || Math.floor(currentPrice())) + '원부터 다시 겁니다.');
+      }
+      if (plan.remainingRounds > 0) {
+        lines.push('· 빈 ' + fmtInt(plan.remainingRounds) + '회차는 회차당 ' + fmtWon(plan.perRound) + '으로 다시 겁니다.');
+      } else {
+        lines.push('· 빈 회차 없음 — 추가 매수 없이 보유 칸만 유지합니다.');
+      }
+      if (plan.immediateSells.length > 0) {
+        lines.push('· ⚠️ 현재가 이하 매도 목표가 ' + fmtInt(plan.immediateSells.length) + '건은 즉시 체결될 수 있어요.');
+      }
+      if (typeof window.confirm === 'function' && !window.confirm(lines.join('\n'))) return;
     }
     var btn = $('rsRunBtn');
     if (btn) { btn.disabled = true; btn.textContent = '리스플릿 보내는 중…'; }
@@ -3603,7 +3705,7 @@ function renderDoneTab_(book, snap) {
       if (f.remember) writeRememberedSecret(f.secret); else writeRememberedSecret('');
       setRemoteConfigsFromResponse(data);
       closeSheet();
-      toast(slotShort(f.slot) + ' 리스플릿을 보냈어요 · 봇이 다음 확인 때 보유분은 그대로 두고 다시 배치해요');
+      toast(slotShort(f.slot) + ' 리스플릿을 보냈어요 · 봇이 다음 확인 때 보유분을 전체 균등 재분할(평단 중심 대칭)해 다시 배치해요');
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
     }).catch(function (err) {
