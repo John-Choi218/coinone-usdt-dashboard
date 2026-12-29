@@ -2560,8 +2560,8 @@ function renderDoneTab_(book, snap) {
           kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
           kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
           kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
-          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 재매수)'),
-          kv('공매도 재매수 간격', fmtNum(strat.short_rebuy_step_krw || strat.buy_step_krw, 0) + '원' + (strat.short_rebuy_step_custom ? ' (직접 지정)' : ' (= 매수 간격)'))
+          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 실제 수령액으로 제일 밑 새 회차 매수 · 연쇄)'),
+          kv('자동 공매도 새 회차 가격', strat.auto_short_on_full === false ? '—' : '기존 최저 매수선 − ' + fmtNum(strat.buy_step_krw, 0) + '원 · 금액 = 실제 매도 수령액')
         ].join('');
       } else if (cfg) {
         var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
@@ -2850,10 +2850,10 @@ function renderDoneTab_(book, snap) {
         '<div class="cfg-field">' +
           '<span class="cfg-label">자동 기능</span>' +
           '<label class="cfg-check"><input type="checkbox" id="cfgAutoRecenter"' + (d.autoRecenter ? ' checked' : '') + '><span>보유 0회차일 때 기준가 자동 상향 (현재가가 기준가 + 매수 간격 이상 오를 때)</span></label>' +
-          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수되면 자동 공매도 (제일 위 회차 매도 → 목표 재매수가에 재매수)</span></label>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수되면 자동 공매도 (제일 위 회차 매도 → 실제 수령액으로 제일 밑 새 회차 매수, 연쇄)</span></label>' +
         '</div>' +
         '<div class="cfg-field">' +
-          '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택)</label>' +
+          '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택 · 무한 롤링 규칙에서는 미사용)</label>' +
           '<input id="cfgShortStep" type="number" inputmode="numeric" min="1" step="1" placeholder="비우면 매수 간격과 같게" value="' + esc(d.shortStep === '' || d.shortStep === null || d.shortStep === undefined ? '' : d.shortStep) + '">' +
         '</div>' +
         '<div class="cfg-preview" id="cfgPreview" aria-live="polite"></div>' +
@@ -3057,7 +3057,7 @@ function renderDoneTab_(book, snap) {
         : '자동 기준가 상향: 꺼짐') + '</div>');
     parts.push('<div class="lines">' +
       (f.autoShort
-        ? '전량 매수 시 자동 공매도: 켜짐 — 제일 위 회차를 최우선 매수호가에 매도 → 매도가 − ' + shortStepText + '원에 재매수 (평단 = 기존 평단 − 환차익)'
+        ? '전량 매수 시 자동 공매도: 켜짐 — 제일 위 회차를 최우선 매수호가에 매도 → 실제 매도 수령액으로 기존 최저 매수선 − ' + fmtInt(f.buy || 0) + '원에 새 회차 매수 (연쇄 롤링, 손실은 확정 손익에 그대로 기록; 수령액이 5,000원 미만이면 중단)'
         : '전량 매수 시 자동 공매도: 꺼짐') + '</div>');
     pv.innerHTML = parts.join('');
     var startBtn = $('cfgStartBtn');
