@@ -2456,7 +2456,7 @@ function renderDoneTab_(book, snap) {
       var gl = num(ssx.short_giveup_loss_krw);
       var spc = num(sm.short_pending_count);
       if (sf !== 0 || rc > 0 || gc > 0 || spc > 0) {
-        shortLine = '<div class="sc-line quiet">공매도 차익 <span class="' + pnlClass(sf) + '">' + fmtSignedWon(sf) + '</span>' +
+        shortLine = '<div class="sc-line quiet">공매도 차익(원가 차감) <span class="' + pnlClass(sf) + '">' + fmtSignedWon(sf) + '</span>' +
           ' · 재매수 ' + fmtInt(rc) + '회' +
           (spc > 0 ? ' · 진행중 ' + fmtInt(spc) + '건' : '') +
           (gc > 0 ? ' · 포기 ' + fmtInt(gc) + '회 (' + fmtSignedWon(gl) + ')' : '') + '</div>';
@@ -2573,7 +2573,8 @@ function renderDoneTab_(book, snap) {
       '</div>';
     if (pending) {
       var openPnl = isNum(a.pnl_krw) ? num(a.pnl_krw) : (isNum(a.pending_loss_krw) ? num(a.pending_loss_krw) : null);
-      var guide = '<div class="short-guide">재매수 체결 시 공매도 차익이 확정되고 평단·매도선을 같이 낮춥니다. ' +
+      var guide = '<div class="short-guide">재매수 체결 시 공매도 차익 ' + fmtSignedWon(est) + '이 이 회차의 원가에서 차감되어 평단·매도선이 같이 낮아집니다' +
+        '(완료 탭에는 최종 매도 때 한 줄로 기록). ' +
         '지금 포기하면 그 차익을 놓치고 <b class="' + pnlClass(openPnl) + '">' +
         (openPnl === null ? '손실' : fmtSignedWon(openPnl)) + '</b> 손실이 확정됩니다.</div>' +
         '<div class="short-actions"><button type="button" class="btn danger btn-sm" data-giveup-open="1" data-giveup-slot="' + esc(sid) + '" data-giveup-round="' + esc(a.round) + '">재매수 포기 (손실 확정)</button></div>';
@@ -2670,27 +2671,29 @@ function renderDoneTab_(book, snap) {
   }
 
   /* ---------- 렌더: 완료 ---------- */
-  /* [v10 fx-ledger형] 완료 행 — kind='short_rebuy'(공매도 재매수 차익) · kind='short_giveup'(재매수 포기 손실) 를 배지로 구분 */
+  /* [v10 fx-ledger형] 완료 한 줄 = 매도 수령(수수료 차감) − 그 회차의 원가(공매도 재매수 차익이 차감된 조정 원가).
+     · kind='short_giveup' / short_giveup=true → 재매수 포기(손실 확정) 행: '공매도 포기' 배지 · 확정 손실
+     · 공매도로 평단을 낮춘 회차(short_count>0)가 최종 매도되면 '공매도 N회' 배지 — 공매도 차익은 별도 줄이 아니라 이 한 줄에 접혀 있습니다. */
   function doneRowHtml(c) {
     var sid = slotOf(c);
-    var isRebuy = c.kind === 'short_rebuy';
     var isGiveup = c.kind === 'short_giveup' || c.short_giveup === true;
-    var kLabel = isRebuy ? '공매도 차익' : (isGiveup ? '확정 손실' : '확정 손익');
-    var firstK = isRebuy ? '공매도가' : '매도가';
-    var firstSmall = isRebuy ? ('재매수 ' + fmtInt(c.rebuy_price) + '원') : ('매수 ' + fmtInt(c.buy_price) + '원');
+    var sc = num(c.short_count);
+    var kLabel = isGiveup ? '확정 손실' : '확정 손익';
+    var firstK = isGiveup ? '공매도가' : '매도가';
+    var firstSmall = isGiveup ? ('재매수 목표 ' + fmtInt(c.rebuy_price) + '원') : ('평단 ' + fmtInt(c.buy_price) + '원' + (sc > 0 ? ' · 공매도 반영' : ''));
     return '<button type="button" class="trade-row" data-kind="done" data-id="' + esc(c.id) + '">' +
       '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
         '<span class="trade-date">' + dateDot(c.sell_date) + '</span>' +
         '<span class="badges">' +
           (c.dry_run ? '<span class="badge badge-paper">모의</span>' : '') +
-          (isRebuy ? '<span class="badge badge-short">공매도 재매수</span>' : (isGiveup ? '<span class="badge badge-short">공매도 포기</span>' : '')) +
+          (isGiveup ? '<span class="badge badge-short">공매도 포기</span>' : (sc > 0 ? '<span class="badge badge-short">공매도 ' + fmtInt(sc) + '회</span>' : '')) +
           '<span class="badge">' + esc(c.round) + '회차</span>' +
         '</span>' +
         '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</div>' +
       '<div class="trade-grid trade-grid-3">' +
         '<span class="trade-cell"><span class="k">' + firstK + '</span><span class="v">' + fmtInt(c.sell_price) + '원</span><span class="small quiet">' + firstSmall + '</span></span>' +
-        '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtNum(c.qty, 8) + '<span class="small"> USDT</span></span><span class="small quiet">' + fmtWon(isRebuy ? c.proceeds_krw : c.cost_krw) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtNum(c.qty, 8) + '<span class="small"> USDT</span></span><span class="small quiet">' + fmtWon(c.cost_krw) + '</span></span>' +
         '<span class="trade-cell"><span class="k">' + kLabel + '</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + '</span><span class="small ' + pnlClass(c.pnl_krw) + '">' + fmtPct(c.pnl_pct) + '</span></span>' +
       '</div>' +
     '</button>';
@@ -2722,7 +2725,7 @@ function renderDoneTab_(book, snap) {
           kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
           kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정))'),
           kv('공매도 재매수 간격', strat.auto_short_on_full === false ? '—' : '공매도가 − ' + fmtNum(strat.buy_step_krw, 0) + '원 (매수 간격) · 체결 시 공매도 차익은 완료 탭에 확정 기록'),
-          kv('누적 공매도 차익', fmtSignedWon(num(strat.short_profit_total_krw)) + ' · 재매수 ' + fmtInt(num(strat.short_rebuy_count)) + '회' + (num(strat.short_giveup_count) > 0 ? ' · 포기 ' + fmtInt(num(strat.short_giveup_count)) + '회 (' + fmtSignedWon(num(strat.short_giveup_loss_krw)) + ')' : ''))
+          kv('누적 공매도 차익 (원가 차감)', fmtSignedWon(num(strat.short_profit_total_krw)) + ' · 재매수 ' + fmtInt(num(strat.short_rebuy_count)) + '회' + (num(strat.short_giveup_count) > 0 ? ' · 포기 ' + fmtInt(num(strat.short_giveup_count)) + '회 (' + fmtSignedWon(num(strat.short_giveup_loss_krw)) + ')' : '') + ' · 완료 탭에는 최종 매도 한 줄로 기록')
         ].join('');
       } else if (cfg) {
         var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
@@ -2837,9 +2840,9 @@ function renderDoneTab_(book, snap) {
           kv('기존 평단', before > 0 ? fmtInt(before) + '원' : '—') +
           kv('재매수 후 예상 평단', before > 0 ? fmtNum(Math.max(1, (before * sqty - est) / (sqty || 1)), 2) + '원' : '—') +
           (pending && openPnl !== null ? '<div class="kv"><span class="k">지금 포기하면 확정 손실</span><span class="v ' + pnlClass(openPnl) + '">' + fmtSignedWon(openPnl) + '</span></div>' : '') +
-          kv('손익 확정', '재매수 체결 시 공매도 차익 확정 · 포기할 때만 손실 확정') +
+          kv('손익 기록', '재매수 체결 시 차익을 원가에서 차감(평단·매도선 인하) · 최종 매도 때 한 줄로 기록 · 포기할 때만 손실 확정') +
         '</div>' +
-        (pending ? '<p class="form-note">재매수 체결을 기다리면 공매도 차익이 확정되고 평단·매도선이 같이 낮아집니다. 재매수 포기는 미체결 재매수 주문을 취소하고 지금 공매도한 가격으로 손실을 확정합니다.</p>' : '') +
+        (pending ? '<p class="form-note">재매수 체결을 기다리면 공매도 차익이 이 회차의 원가에서 차감되어 평단·매도선이 같이 낮아집니다(완료 탭 기록 없음 · 달러 장부 fx-ledger 와 같은 방식). 재매수 포기는 미체결 재매수 주문을 취소하고 지금 공매도한 가격으로 손실을 확정합니다.</p>' : '') +
         guBtn
       );
       return;
@@ -2867,30 +2870,12 @@ function renderDoneTab_(book, snap) {
     allCompleted().forEach(function (x) { if (String(x.id) === String(id)) c = x; });
     if (!c) return;
     var sid = slotOf(c);
-    var isRebuy = c.kind === 'short_rebuy';
     var isGiveup = c.kind === 'short_giveup' || c.short_giveup === true;
-    var title = isRebuy ? (slotShort(sid) + ' · 공매도 재매수 · ' + c.round + '회차')
-      : (isGiveup ? (slotShort(sid) + ' · 재매수 포기 · ' + c.round + '회차') : (slotShort(sid) + ' · 완료 · ' + c.round + '회차'));
-    var sub = isRebuy ? ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '공매도 ' + fmtDateTime(c.sell_at) + ' → 재매수')
-      : (isGiveup ? ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '재매수 포기 ' + fmtDateTime(c.sell_at))
-        : ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at)));
+    var title = isGiveup ? (slotShort(sid) + ' · 재매수 포기 · ' + c.round + '회차') : (slotShort(sid) + ' · 완료 · ' + c.round + '회차');
+    var sub = isGiveup ? ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '재매수 포기 ' + fmtDateTime(c.sell_at))
+      : ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at));
     var body;
-    if (isRebuy) {
-      body =
-        kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
-        kv('매수 시각', fmtDateTime(c.buy_at)) +
-        kv('원래 평단(매수가)', fmtInt(c.buy_price) + '원') +
-        kv('공매도 매도가', fmtInt(c.sell_price) + '원') +
-        kv('재매수 가격', fmtInt(c.rebuy_price) + '원') +
-        kv('수량', fmtNum(c.qty, 8) + ' USDT') +
-        kv('공매도 수령', fmtWon(c.proceeds_krw)) +
-        kv('재매수 비용', fmtWon(c.cost_krw)) +
-        kv('원래 매입 원가', fmtWon(c.orig_cost_krw)) +
-        kv('수수료', fmtWon(c.fee_krw)) +
-        kv('조정 평단', fmtNum(c.adj_avg, 2) + '원 · 새 매도가 ' + fmtInt(c.new_sell_price) + '원') +
-        '<div class="kv"><span class="k">공매도 차익 (확정)</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
-        '<p class="form-note">재매수 체결로 확정된 공매도 차익입니다. 이 회차가 나중에 매도되면 그 손익은 원래 매입 원가 기준으로 따로 기록되므로 이중 계상되지 않습니다.</p>';
-    } else if (isGiveup) {
+    if (isGiveup) {
       body =
         kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
         kv('매수 시각', fmtDateTime(c.buy_at)) +
@@ -2907,15 +2892,14 @@ function renderDoneTab_(book, snap) {
       body =
         kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
         kv('매수 시각', fmtDateTime(c.buy_at)) +
-        kv('매수 가격', fmtInt(c.buy_price) + '원') +
+        kv('평단 (공매도 차익 반영)', fmtInt(c.buy_price) + '원' + (num(c.short_count) > 0 ? ' · 공매도 ' + fmtInt(c.short_count) + '회 (원가 ' + fmtInt(Math.abs(c.short_total * num(c.qty))) + '원 차감)' : '')) +
         kv('매도 가격', fmtInt(c.sell_price) + '원') +
         kv('수량', fmtNum(c.qty, 8) + ' USDT') +
-        kv('매입 원화', fmtWon(c.cost_krw)) +
+        kv('매도 기준 원가 (수수료 포함)', fmtWon(c.cost_krw)) +
         kv('매도 금액', fmtWon(c.proceeds_krw)) +
         kv('수수료', fmtWon(c.fee_krw)) +
-        (num(c.short_total) > 0 ? kv('공매도 평단 조정', '−' + fmtInt(c.short_total) + '원 (' + fmtInt(c.short_count || 0) + '회)') : '') +
         '<div class="kv"><span class="k">확정 손익</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
-        (num(c.short_count) > 0 ? '<p class="form-note">이미 공매도 재매수 차익은 재매수 체결 때 따로 확정 기록됐어요. 이 매도 손익은 원래 매입 원가 기준이라 이중 계상되지 않습니다.</p>' : '');
+        (num(c.short_count) > 0 ? '<p class="form-note">공매도 재매수 때마다 그 차익을 이 회차의 원가에서 차감(평단·매도선 인하)했고, 완료 탭에는 이 매도 한 줄로 확정 손익이 기록됩니다(달러 장부 fx-ledger 와 같은 방식).</p>' : '');
     }
     openSheet(sheetHead(title, sub) + '<div class="kv-list">' + body + '</div>');
   }
@@ -3960,8 +3944,8 @@ function renderDoneTab_(book, snap) {
       '<div class="k">' + esc(slotShort(slot)) + ' · ' + esc(a.round) + '회차 · 공매도 진행중</div>' +
       '<div class="big">공매도 ' + fmtInt(sp) + '원 → 재매수 목표 ' + fmtInt(target) + '원</div>' +
       '<div class="lines">공매도 수량 ' + fmtNum(qty, 8) + ' USDT · 예상 환차익 ' + fmtSignedWon(est) + ' (' + (per >= 0 ? '+' : '') + fmtInt(per) + '원/USDT)</div>' +
-      '<div class="lines">지금 포기하면 확정 손익: <b class="' + pnlClass(openPnl) + '">' + (openPnl === null ? '—' : fmtSignedWon(openPnl)) + '</b> (공매도 수령 − 원래 매입 원가)</div>' +
-      '<div class="cfg-warn">⚠️ 재매수 체결을 기다리면 공매도 차익이 확정되고 평단·매도선이 같이 낮아집니다. 포기는 그 차익을 놓치고 지금 손실을 확정합니다.</div>' +
+      '<div class="lines">지금 포기하면 확정 손익: <b class="' + pnlClass(openPnl) + '">' + (openPnl === null ? '—' : fmtSignedWon(openPnl)) + '</b> (공매도 수령 − 이 회차의 현재 원가)</div>' +
+      '<div class="cfg-warn">⚠️ 재매수 체결을 기다리면 공매도 차익이 이 회차의 원가에서 차감되어 평단·매도선이 같이 낮아집니다. 포기는 그 차익을 놓치고 지금 손실을 확정합니다.</div>' +
       (giveupServerReady() ? '' : '<div class="cfg-warn">⚠️ 현황 서버(Apps Script)가 재매수 포기를 지원하지 않는 버전이에요. 새 apps-script.gs 로 다시 배포해야 실행할 수 있어요.</div>');
     var html =
       sheetHead('재매수 포기 (손실 확정)', '미체결 재매수 주문을 취소하고 지금 공매도한 가격으로 손실을 확정합니다. 되돌릴 수 없어요.') +
