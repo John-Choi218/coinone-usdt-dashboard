@@ -2463,7 +2463,7 @@ function renderDoneTab_(book, snap) {
       var cfg = remoteConfigs[state.activeSlot];
       if (ent && ent.status_detail) note = ent.status_detail;
       else if (cfg && cfg.running) note = '실행 요청됨 — 봇이 다음 확인 때 적용합니다.';
-      else if (cfg) note = '일시정지 상태예요. [실행]을 누르면 재개합니다.';
+      else if (cfg) note = '일시정지 상태예요. 미체결 매수 주문은 자동 취소되고 보유 회차의 매도 주문은 유지됩니다. [실행]을 누르면 재개합니다.';
       else note = '아직 봇에 적용되기 전이에요.';
     } else {
       var runningN = SLOTS.filter(function (id) { return remoteConfigs[id] && remoteConfigs[id].running; }).length;
@@ -2975,7 +2975,7 @@ function renderDoneTab_(book, snap) {
       hintEl.textContent = d.exists
         ? (d.running
           ? slotShort(slot) + ' 은 지금 실행 중이에요. 분할 횟수를 늘리면 기존 회차·주문은 두고 끝에만 추가되고, 다른 값을 바꿔 [실행 시작]하면 새 설정으로 다시 시작합니다.'
-          : slotShort(slot) + ' 은 일시정지 상태예요. [실행 시작]으로 재개하거나 아래 [이 전략 삭제]로 슬롯을 비울 수 있어요.')
+          : slotShort(slot) + ' 은 일시정지 상태예요. 미체결 매수 주문은 자동 취소되고 보유 회차의 매도 주문은 유지됩니다. [실행 시작]으로 재개하거나 아래 [이 전략 삭제]로 슬롯을 비울 수 있어요.')
         : slotShort(slot) + ' 은 빈 슬롯이에요. 설정을 저장하면 새 전략으로 시작합니다.';
     }
     var secretEl = $('cfgSecret');
@@ -3297,7 +3297,7 @@ function renderDoneTab_(book, snap) {
       setRemoteConfigsFromResponse(data);
       closeSheet();
       toast(command === 'pause'
-        ? slotShort(f.slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요'
+        ? slotShort(f.slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 미체결 매수 주문을 취소하고 멈춰요 (보유 회차 매도 주문은 유지)'
         : (isAppend
           ? slotShort(f.slot) + ' 회차 추가 설정을 보냈어요 · 봇이 다음 확인 때 기존 회차는 두고 끝에만 추가해요'
           : slotShort(f.slot) + ' 실행 설정을 보냈어요 · 봇이 다음 확인 때 시작해요'));
@@ -3374,7 +3374,7 @@ function renderDoneTab_(book, snap) {
       }
       setRemoteConfigsFromResponse(data);
       toast(command === 'pause'
-        ? slotShort(slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 멈춰요'
+        ? slotShort(slot) + ' 일시정지를 보냈어요 · 봇이 다음 확인 때 미체결 매수 주문을 취소하고 멈춰요 (보유 회차 매도 주문은 유지)'
         : slotShort(slot) + ' 실행을 보냈어요 · 봇이 다음 확인 때 시작해요');
       renderAll();
       setTimeout(function () { refreshAll(false); }, 800);
