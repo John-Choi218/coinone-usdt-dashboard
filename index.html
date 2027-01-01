@@ -357,6 +357,11 @@
   .badge-paper { color: var(--warn-text); background: var(--warn-bg); }
   .badge-short { color: var(--short-text); background: var(--short-bg); }
   .trade-row.is-shorting { background: var(--short-bg); box-shadow: inset 0 0 0 1px rgb(251 191 36 / .35); }
+  .trade-row.is-clickable { cursor: pointer; }
+  .short-guide { margin-top: 8px; font-size: 11.5px; line-height: 1.45; color: var(--quiet); }
+  .short-actions { margin-top: 8px; display: flex; justify-content: flex-end; }
+  .short-actions .btn { min-height: 34px; font-size: 12px; padding: 0 10px; }
+  .gu-summary { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 2px; }
   .trade-row.is-shorting .badge-short { background: var(--card); }
   :root[data-theme="light"] .trade-row.is-shorting { background: #FEF5E7; box-shadow: inset 0 0 0 1px rgb(180 83 9 / .25); }
   .trade-top .chev { margin-left: auto; color: var(--faint); width: 16px; height: 16px; }
@@ -920,6 +925,9 @@
  *             action='resplit'       이면 그 슬롯의 리스플릿(Re-split) 명령을 저장합니다 — command='resplit',
  *                                    running=true, 새 시드·분할·매수/매도 간격. 봇은 보유 회차의 수량·매입 원가·평단을
  *                                    유지한 채 미체결 주문을 취소하고 남은 회차를 새 설정으로 다시 배치합니다.
+ *             action='short_giveup'  이면 fx-ledger형 공매도 '재매수 포기(손실 확정)' 명령을 저장합니다 —
+ *                                    command='short_giveup', 실행 중 상태 유지(기존 설정 그대로). 봇은 short_pending 회차의
+ *                                    미체결 재매수 주문을 취소하고 그때만 손실(short_proceeds − orig_cost)을 확정합니다.
  *             action='delete_strategy' 이면 해당 슬롯의 설정만 지웁니다.
  *             action='set_config'    은 예전 형식 그대로 s1 슬롯으로 저장합니다(하위 호환).
  *  · doGet  : state_json!B열의 청크를 이어 붙인 스냅샷(청크가 없으면 구버전 A1 셀)을
@@ -942,6 +950,7 @@ var MAX_SPLITS = 50;
 var SLOT_IDS = ['s1', 's2', 's3'];  // 동시에 운용할 수 있는 독립 전략 슬롯 (최대 3개)
 var MAX_STRATEGIES = SLOT_IDS.length;
 var RESPLIT_SUPPORTED = true;       // 현황판이 리스플릿(Re-split) 명령(action='resplit')을 쓸 수 있는 서버인지 표시
+var SHORT_GIVEUP_SUPPORTED = true;  // 현황판이 '재매수 포기 (손실 확정)' 명령(action='short_giveup')을 쓸 수 있는 서버인지 표시
 var MAX_NAME_LEN = 40;
 var ACTIVE_SHEET_NAME = '진행중';
 var DONE_SHEET_NAME = '완료';
@@ -965,23 +974,23 @@ function doGet(e) {
       return out_(getTicker_(), callback);
     }
     if (action === 'ping') {
-      return out_({ ok: true, pong: true, time: new Date().toISOString(), resplit: RESPLIT_SUPPORTED }, callback);
+      return out_({ ok: true, pong: true, time: new Date().toISOString(), resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED }, callback);
     }
     var book = getBook_();
     var sheet = ensureSheet_(book, STATE_SHEET_NAME);
     var configs = readConfigs_(sheet);
     if (action === 'config') {
-      return out_({ ok: true, resplit: RESPLIT_SUPPORTED, config: configs.s1, configs: configs }, callback);
+      return out_({ ok: true, resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED, config: configs.s1, configs: configs }, callback);
     }
     var raw = String(readStateJsonRaw_(sheet) || '').trim();
     if (!raw) {
-      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true, resplit: RESPLIT_SUPPORTED, config: configs.s1, configs: configs }, callback);
+      return out_({ ok: true, snapshot: null, updatedAt: null, empty: true, resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED, config: configs.s1, configs: configs }, callback);
     }
     var snap = JSON.parse(raw);
     var updatedAt = snap && snap.generated_at ? snap.generated_at : null;
-    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt, resplit: RESPLIT_SUPPORTED, config: configs.s1, configs: configs }, callback);
+    return out_({ ok: true, snapshot: snap, updatedAt: updatedAt, resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED, config: configs.s1, configs: configs }, callback);
   } catch (err) {
-    return out_({ ok: false, error: errorText_(err), resplit: RESPLIT_SUPPORTED }, callback);
+    return out_({ ok: false, error: errorText_(err), resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED }, callback);
   }
 }
 
@@ -1003,7 +1012,7 @@ function doPost(e) {
       return out_({ ok: false, error: 'unauthorized' }, '');
     }
     var action = String((payload && payload.action) || 'snapshot').toLowerCase();
-    if (action === 'set_config' || action === 'set_strategy' || action === 'resplit' || action === 'delete_strategy') {
+    if (action === 'set_config' || action === 'set_strategy' || action === 'resplit' || action === 'short_giveup' || action === 'delete_strategy') {
       // 현황판 [진행 중] 탭의 '전략 설정 및 실행' / '리스플릿' — SYNC_SECRET 인증을 통과한 요청만 저장합니다.
       lock = LockService.getScriptLock();
       try { lock.waitLock(20000); } catch (lockErr) { /* 잠금을 못 잡아도 저장은 시도합니다. */ }
@@ -1015,7 +1024,7 @@ function doPost(e) {
         if (!delSlot) throw new Error('slot 은 s1, s2, s3 중 하나여야 합니다.');
         configs[delSlot] = null;
         var storedDel = writeConfigs_(cfgSheet, configs);
-        return out_({ ok: true, resplit: RESPLIT_SUPPORTED, deleted: delSlot, config: storedDel.s1, configs: storedDel }, '');
+        return out_({ ok: true, resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED, deleted: delSlot, config: storedDel.s1, configs: storedDel }, '');
       }
       // set_config 는 예전 형식 그대로 s1 슬롯으로 저장합니다.
       var slot = action === 'set_config' ? 's1' : validSlot_(payload && payload.slot);
@@ -1024,10 +1033,14 @@ function doPost(e) {
         // 리스플릿 명령 — 보유 회차·원가는 봇이 유지하므로 여기서는 새 설정 값만 검증해 저장합니다.
         payload = Object.assign({}, payload || {}, { action: 'set_strategy', command: 'resplit' });
       }
+      if (action === 'short_giveup') {
+        // [v10 fx-ledger형] 재매수 포기(손실 확정) 명령 — 기존 설정은 그대로 두고 command 만 바꿔 새 버전으로 저장합니다.
+        payload = Object.assign({}, payload || {}, { action: 'set_strategy', command: 'short_giveup' });
+      }
       var builtCfg = buildConfig_(payload, configs[slot], slot);
       configs[slot] = builtCfg;
       var stored = writeConfigs_(cfgSheet, configs);
-      return out_({ ok: true, resplit: RESPLIT_SUPPORTED, slot: slot, strategy: builtCfg, config: stored.s1, configs: stored }, '');
+      return out_({ ok: true, resplit: RESPLIT_SUPPORTED, short_giveup: SHORT_GIVEUP_SUPPORTED, slot: slot, strategy: builtCfg, config: stored.s1, configs: stored }, '');
     }
     var snap = payload && payload.snapshot && typeof payload.snapshot === 'object' ? payload.snapshot : null;
     if (!snap) {
@@ -1140,13 +1153,15 @@ function normalizeConfig_(obj, slot) {
   if (!obj || typeof obj !== 'object') return null;
   var id = validSlot_(slot) || 's1';
   var running = obj.running === true;
-  // 리스플릿 명령은 실행 중(running=true)일 때만 유지합니다.
-  var isResplit = running && String(obj.command || '').toLowerCase() === 'resplit';
+  // 리스플릿·재매수 포기 명령은 실행 중(running=true)일 때만 유지합니다.
+  var cmdRaw = String(obj.command || '').toLowerCase();
+  var isResplit = running && cmdRaw === 'resplit';
+  var isGiveup = running && cmdRaw === 'short_giveup';
   return {
     slot: id,
     name: cleanName_(obj.name, id, ''),
     running: running,
-    command: isResplit ? 'resplit' : (running ? 'start' : 'pause'),
+    command: isResplit ? 'resplit' : (isGiveup ? 'short_giveup' : (running ? 'start' : 'pause')),
     seed_krw: num_(obj.seed_krw, 0),
     splits: num_(obj.splits, 0),
     buy_step_krw: num_(obj.buy_step_krw, 0),
@@ -1198,8 +1213,14 @@ function buildConfig_(payload, existing, slot) {
 
   var command = String(p.command || '').toLowerCase();
   var isResplit = command === 'resplit';
+  var isGiveup = command === 'short_giveup';
   var running = null;
   if (isResplit) running = true;                              // 리스플릿은 실행 중인 전략에만 적용됩니다
+  else if (isGiveup) {
+    // [v10 fx-ledger형] 재매수 포기(손실 확정)는 실행 중인 전략의 short_pending 회차에만 보냅니다
+    if (ex.running !== true) throw new Error('재매수 포기(short_giveup)는 실행 중인 전략에만 보낼 수 있습니다.');
+    running = true;
+  }
   else if (command === 'start') running = true;
   else if (command === 'pause') running = false;
   else if (typeof p.running === 'boolean') running = p.running;
@@ -1291,7 +1312,7 @@ function buildConfig_(payload, existing, slot) {
     slot: id,
     name: name,
     running: running,
-    command: isResplit ? 'resplit' : (running ? 'start' : 'pause'),
+    command: isResplit ? 'resplit' : (isGiveup ? 'short_giveup' : (running ? 'start' : 'pause')),
     seed_krw: seed,
     splits: splits,
     buy_step_krw: buyStep,
@@ -1309,7 +1330,7 @@ function buildConfig_(payload, existing, slot) {
 function slotSummaryText_(slot, cfg) {
   var nm = String(cfg.name || '').trim();
   var label = slot.toUpperCase() + (nm && nm !== defaultSlotName_(slot) ? ' ' + nm : '');
-  return label + ' ' + (cfg.running ? (cfg.command === 'resplit' ? '리스플릿 요청' : '실행 중') : '일시정지') +
+  return label + ' ' + (cfg.running ? (cfg.command === 'resplit' ? '리스플릿 요청' : (cfg.command === 'short_giveup' ? '재매수 포기 요청' : '실행 중')) : '일시정지') +
     ' · 시드 ' + wonText_(cfg.seed_krw) + ' · ' + cfg.splits + '분할 · 회차 ' + wonText_(Math.floor(cfg.seed_krw / cfg.splits)) +
     ' · 매수 ' + cfg.buy_step_krw + '원 / 매도 ' + cfg.sell_step_krw + '원' +
     ' · 기준가 ' + (cfg.base_price ? wonText_(cfg.base_price) : '자동(현재가)') +
@@ -1810,6 +1831,7 @@ function renderDoneTab_(book, snap) {
   var remoteConfigs = { s1: null, s2: null, s3: null }; // 슬롯별 원격 전략 설정 (Apps Script → { s1, s2, s3 })
   var isDemo = false;
   var serverResplitSupported = false;   // 현황 서버(Apps Script)가 action='resplit' 리스플릿 명령을 지원하는지 (doGet 응답의 resplit:true)
+  var serverGiveupSupported = false;    // [v10] 현황 서버가 action='short_giveup' 재매수 포기 명령을 지원하는지 (doGet 응답의 short_giveup:true)
   var liveTicker = null;  // {price,best_bid,best_ask,ts} — Apps Script 프록시가 조회한 코인원 실시간 시세
   var tickerSource = '';  // 'coinone' | 'bot' | ''
   var sync = { url: '', kind: 'off', detail: '', lastAt: null, pullSeq: 0, busy: false, timer: null };
@@ -1901,6 +1923,7 @@ function renderDoneTab_(book, snap) {
   function setRemoteConfigsFromResponse(data) {
     if (!data || typeof data !== 'object') return;
     if (typeof data.resplit === 'boolean') serverResplitSupported = data.resplit;
+    if (typeof data.short_giveup === 'boolean') serverGiveupSupported = data.short_giveup;
     var cfgs = (data.configs && typeof data.configs === 'object') ? data.configs : null;
     if (!cfgs && ('config' in data)) cfgs = { s1: data.config || null, s2: null, s3: null };
     if (!cfgs) return;
@@ -2423,6 +2446,22 @@ function renderDoneTab_(book, snap) {
       pnlTxt = '확정 <span class="' + pnlClass(realized) + '">' + fmtSignedWon(realized) + '</span>' +
         ' · 평가 <span class="' + pnlClass(unreal) + '">' + fmtSignedWon(unreal) + '</span>';
     }
+    var shortLine = '';
+    if (ent) {
+      var sm = ent.metrics || {};
+      var ssx = ent.strategy || {};
+      var sf = num(ssx.short_profit_total_krw);
+      var rc = num(ssx.short_rebuy_count);
+      var gc = num(ssx.short_giveup_count);
+      var gl = num(ssx.short_giveup_loss_krw);
+      var spc = num(sm.short_pending_count);
+      if (sf !== 0 || rc > 0 || gc > 0 || spc > 0) {
+        shortLine = '<div class="sc-line quiet">공매도 차익 <span class="' + pnlClass(sf) + '">' + fmtSignedWon(sf) + '</span>' +
+          ' · 재매수 ' + fmtInt(rc) + '회' +
+          (spc > 0 ? ' · 진행중 ' + fmtInt(spc) + '건' : '') +
+          (gc > 0 ? ' · 포기 ' + fmtInt(gc) + '회 (' + fmtSignedWon(gl) + ')' : '') + '</div>';
+      }
+    }
     var running = !!(cfg && cfg.running);
     var canToggle = !!cfg;
     var canResplit = !!(cfg && cfg.running);
@@ -2438,6 +2477,7 @@ function renderDoneTab_(book, snap) {
       '<div class="sc-line">' + esc(lineSeed) + '</div>' +
       '<div class="sc-line quiet">' + esc(heldTxt) + '</div>' +
       '<div class="sc-line">' + pnlTxt + '</div>' +
+      shortLine +
       '<div class="sc-actions' + (canResplit ? ' cols-3' : '') + '">' +
         '<button type="button" class="btn subtle btn-sm" data-slot-act="settings" data-slot="' + esc(id) + '">설정</button>' +
         (canResplit
@@ -2500,33 +2540,48 @@ function renderDoneTab_(book, snap) {
     var txt = st > 0 ? '−' + fmtInt(st) + '원' : st < 0 ? '+' + fmtInt(-st) + '원' : '0원';
     return ' <span class="quiet small">(' + txt + ')</span>';
   }
-  /* fx-ledger 공매도 진행중 행과 같은 구성: 노란 배지 + 예상 환차익 */
+  /* fx-ledger 공매도 진행중 행과 같은 구성: 노란 배지 + 예상 환차익.
+     [v10 fx-ledger형] short_pending 행은 '공매도 X원 → 재매수 목표 Y원' · '예상 환차익 +N원' · 안내 문구와
+     [재매수 포기 (손실 확정)] 버튼을 함께 보여 줍니다. */
   function shortRowHtml(a) {
-    var sp = num(a.short_sell_price);
-    var target = num(a.short_rebuy_target);
+    var sid = slotOf(a);
+    var pending = a.short_state === 'short_pending';
+    var sp = num(a.short_price);
+    if (!(sp > 0)) sp = num(a.short_sell_price);
+    var target = num(a.rebuy_price);
+    if (!(target > 0)) target = num(a.short_rebuy_target);
     var qty = num(a.short_qty || a.qty);
     var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
     var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * qty;
     var selling = a.short_state === 'short_selling';
-    var sid = slotOf(a);
-    return '<button type="button" class="trade-row is-shorting" data-kind="active" data-slot="' + esc(sid) + '" data-round="' + esc(a.round) + '">' +
-      '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
+    var statusTxt = selling ? '매도 주문 체결 대기' : (pending ? '재매수 주문 대기 · 손익 미확정' : '재매수 주문 대기');
+    var head = '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
         '<span class="trade-date">' + esc(a.round) + '회차</span>' +
         '<span class="badges"><span class="badge badge-short">공매도 진행중</span>' +
         (num(a.cycle) > 0 ? '<span class="badge">' + (num(a.cycle) + 1) + '번째 사이클</span>' : '') + '</span>' +
         '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
-      '</div>' +
-      '<div class="trade-grid trade-grid-3">' +
-        '<span class="trade-cell"><span class="k">목표 재매수가</span><span class="v">' + fmtInt(target) + '원</span>' +
-          '<span class="small quiet">공매도 매도가 ' + fmtInt(sp) + '원</span></span>' +
+      '</div>';
+    var grid = '<div class="trade-grid trade-grid-3">' +
+        '<span class="trade-cell"><span class="k">공매도 → 재매수 목표</span><span class="v">' + fmtInt(sp) + ' → ' + fmtInt(target) + '원</span>' +
+          '<span class="small quiet">공매도 ' + fmtInt(sp) + '원 · 재매수 목표 ' + fmtInt(target) + '원</span></span>' +
         '<span class="trade-cell"><span class="k">공매도 수량</span><span class="v">' + fmtNum(qty, 8) + '<span class="small"> USDT</span></span>' +
-          '<span class="small quiet">' + (selling ? '매도 주문 체결 대기' : '재매수 주문 대기') + '</span></span>' +
+          '<span class="small quiet">' + esc(statusTxt) + '</span></span>' +
         '<span class="trade-cell trade-cell-target">' +
           '<span class="target-line"><span class="k">예상 환차익</span><span class="v ' + pnlClass(est) + '">' + fmtSignedWon(est) + '</span></span>' +
           '<span class="target-line"><span class="k">1 USDT당</span><span class="v ' + pnlClass(per) + '">' + (per >= 0 ? '+' : '') + fmtInt(per) + '원</span></span>' +
         '</span>' +
-      '</div>' +
-    '</button>';
+      '</div>';
+    if (pending) {
+      var openPnl = isNum(a.pnl_krw) ? num(a.pnl_krw) : (isNum(a.pending_loss_krw) ? num(a.pending_loss_krw) : null);
+      var guide = '<div class="short-guide">재매수 체결 시 공매도 차익이 확정되고 평단·매도선을 같이 낮춥니다. ' +
+        '지금 포기하면 그 차익을 놓치고 <b class="' + pnlClass(openPnl) + '">' +
+        (openPnl === null ? '손실' : fmtSignedWon(openPnl)) + '</b> 손실이 확정됩니다.</div>' +
+        '<div class="short-actions"><button type="button" class="btn danger btn-sm" data-giveup-open="1" data-giveup-slot="' + esc(sid) + '" data-giveup-round="' + esc(a.round) + '">재매수 포기 (손실 확정)</button></div>';
+      return '<div class="trade-row is-shorting is-clickable" data-kind="active" data-slot="' + esc(sid) + '" data-round="' + esc(a.round) + '">' +
+        head + grid + guide + '</div>';
+    }
+    return '<button type="button" class="trade-row is-shorting" data-kind="active" data-slot="' + esc(sid) + '" data-round="' + esc(a.round) + '">' +
+      head + grid + '</button>';
   }
   function activeRowHtml(a) {
     if (a.short) return shortRowHtml(a);
@@ -2615,21 +2670,28 @@ function renderDoneTab_(book, snap) {
   }
 
   /* ---------- 렌더: 완료 ---------- */
+  /* [v10 fx-ledger형] 완료 행 — kind='short_rebuy'(공매도 재매수 차익) · kind='short_giveup'(재매수 포기 손실) 를 배지로 구분 */
   function doneRowHtml(c) {
     var sid = slotOf(c);
+    var isRebuy = c.kind === 'short_rebuy';
+    var isGiveup = c.kind === 'short_giveup' || c.short_giveup === true;
+    var kLabel = isRebuy ? '공매도 차익' : (isGiveup ? '확정 손실' : '확정 손익');
+    var firstK = isRebuy ? '공매도가' : '매도가';
+    var firstSmall = isRebuy ? ('재매수 ' + fmtInt(c.rebuy_price) + '원') : ('매수 ' + fmtInt(c.buy_price) + '원');
     return '<button type="button" class="trade-row" data-kind="done" data-id="' + esc(c.id) + '">' +
       '<div class="trade-top"><span class="badge badge-slot">' + esc(slotShort(sid)) + '</span>' +
         '<span class="trade-date">' + dateDot(c.sell_date) + '</span>' +
         '<span class="badges">' +
           (c.dry_run ? '<span class="badge badge-paper">모의</span>' : '') +
+          (isRebuy ? '<span class="badge badge-short">공매도 재매수</span>' : (isGiveup ? '<span class="badge badge-short">공매도 포기</span>' : '')) +
           '<span class="badge">' + esc(c.round) + '회차</span>' +
         '</span>' +
         '<svg class="chev glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</div>' +
       '<div class="trade-grid trade-grid-3">' +
-        '<span class="trade-cell"><span class="k">매도가</span><span class="v">' + fmtInt(c.sell_price) + '원</span><span class="small quiet">매수 ' + fmtInt(c.buy_price) + '원</span></span>' +
-        '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtNum(c.qty, 8) + '<span class="small"> USDT</span></span><span class="small quiet">' + fmtWon(c.cost_krw) + '</span></span>' +
-        '<span class="trade-cell"><span class="k">확정 손익</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + '</span><span class="small ' + pnlClass(c.pnl_krw) + '">' + fmtPct(c.pnl_pct) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">' + firstK + '</span><span class="v">' + fmtInt(c.sell_price) + '원</span><span class="small quiet">' + firstSmall + '</span></span>' +
+        '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtNum(c.qty, 8) + '<span class="small"> USDT</span></span><span class="small quiet">' + fmtWon(isRebuy ? c.proceeds_krw : c.cost_krw) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">' + kLabel + '</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + '</span><span class="small ' + pnlClass(c.pnl_krw) + '">' + fmtPct(c.pnl_pct) + '</span></span>' +
       '</div>' +
     '</button>';
   }
@@ -2658,8 +2720,9 @@ function renderDoneTab_(book, snap) {
           kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
           kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
           kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
-          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (제일 위 회차 매도 → 실제 수령액으로 제일 밑 새 회차 매수 · 연쇄)'),
-          kv('자동 공매도 새 회차 가격', strat.auto_short_on_full === false ? '—' : '기존 최저 매수선 − ' + fmtNum(strat.buy_step_krw, 0) + '원 · 금액 = 실제 매도 수령액')
+          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정))'),
+          kv('공매도 재매수 간격', strat.auto_short_on_full === false ? '—' : '공매도가 − ' + fmtNum(strat.buy_step_krw, 0) + '원 (매수 간격) · 체결 시 공매도 차익은 완료 탭에 확정 기록'),
+          kv('누적 공매도 차익', fmtSignedWon(num(strat.short_profit_total_krw)) + ' · 재매수 ' + fmtInt(num(strat.short_rebuy_count)) + '회' + (num(strat.short_giveup_count) > 0 ? ' · 포기 ' + fmtInt(num(strat.short_giveup_count)) + '회 (' + fmtSignedWon(num(strat.short_giveup_loss_krw)) + ')' : ''))
         ].join('');
       } else if (cfg) {
         var roundWon = Math.floor(num(cfg.seed_krw) / Math.max(1, num(cfg.splits)));
@@ -2746,25 +2809,38 @@ function renderDoneTab_(book, snap) {
     if (!a) return;
     var slotPrefix = slotShort(sid) + ' · ';
     if (a.short) {
-      var sp = num(a.short_sell_price), target = num(a.short_rebuy_target);
+      var pending = a.short_state === 'short_pending';
+      var sp = num(a.short_price);
+      if (!(sp > 0)) sp = num(a.short_sell_price);
+      var target = num(a.rebuy_price);
+      if (!(target > 0)) target = num(a.short_rebuy_target);
       var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
       var sqty = num(a.short_qty || a.qty);
       var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * sqty;
-      var before = num(a.buy_price);
+      var before = num(a.orig_buy_price);
+      if (!(before > 0)) before = num(a.buy_price);
+      var openPnl = isNum(a.pnl_krw) ? num(a.pnl_krw) : (isNum(a.pending_loss_krw) ? num(a.pending_loss_krw) : null);
+      var subTxt = a.short_state === 'short_selling' ? '매도 주문 체결 대기'
+        : (pending ? '공매도 체결 완료 · 재매수 목표 대기 · 손익 미확정' : '재매수 주문 대기');
+      var guBtn = pending
+        ? '<div class="cfg-actions"><button type="button" class="btn danger" data-giveup-open="1" data-giveup-slot="' + esc(sid) + '" data-giveup-round="' + esc(a.round) + '">재매수 포기 (손실 확정)</button></div>'
+        : '';
       openSheet(
-        sheetHead(slotPrefix + a.round + '회차 · 공매도 진행중', '공매도 ' + fmtDateTime(a.short_at) +
-          (a.short_state === 'short_selling' ? ' · 매도 주문 체결 대기' : ' · 재매수 주문 대기')) +
+        sheetHead(slotPrefix + a.round + '회차 · 공매도 진행중', '공매도 ' + fmtDateTime(a.short_at) + ' · ' + subTxt) +
         '<div class="kv-list">' +
           kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid)) +
           kv('공매도 매도가', fmtInt(sp) + '원') +
-          kv('목표 재매수가', fmtInt(target) + '원') +
+          kv('목표 재매수가', fmtInt(target) + '원 (공매도가 − 매수 간격)') +
           kv('공매도 수량', fmtNum(sqty, 8) + ' USDT') +
           '<div class="kv"><span class="k">예상 환차익</span><span class="v ' + pnlClass(est) + '">' + fmtSignedWon(est) +
             ' (' + (per >= 0 ? '+' : '') + fmtInt(per) + '원/USDT)</span></div>' +
           kv('기존 평단', before > 0 ? fmtInt(before) + '원' : '—') +
-          kv('재매수 후 예상 평단', before > 0 ? fmtInt(Math.max(1, before - per)) + '원' : '—') +
-          kv('재매수 규칙', '매도가 − ' + fmtInt(per) + '원 (공매도 재매수 간격)') +
-        '</div>'
+          kv('재매수 후 예상 평단', before > 0 ? fmtNum(Math.max(1, (before * sqty - est) / (sqty || 1)), 2) + '원' : '—') +
+          (pending && openPnl !== null ? '<div class="kv"><span class="k">지금 포기하면 확정 손실</span><span class="v ' + pnlClass(openPnl) + '">' + fmtSignedWon(openPnl) + '</span></div>' : '') +
+          kv('손익 확정', '재매수 체결 시 공매도 차익 확정 · 포기할 때만 손실 확정') +
+        '</div>' +
+        (pending ? '<p class="form-note">재매수 체결을 기다리면 공매도 차익이 확정되고 평단·매도선이 같이 낮아집니다. 재매수 포기는 미체결 재매수 주문을 취소하고 지금 공매도한 가격으로 손실을 확정합니다.</p>' : '') +
+        guBtn
       );
       return;
     }
@@ -2791,9 +2867,44 @@ function renderDoneTab_(book, snap) {
     allCompleted().forEach(function (x) { if (String(x.id) === String(id)) c = x; });
     if (!c) return;
     var sid = slotOf(c);
-    openSheet(
-      sheetHead(slotShort(sid) + ' · 완료 · ' + c.round + '회차', (c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at)) +
-      '<div class="kv-list">' +
+    var isRebuy = c.kind === 'short_rebuy';
+    var isGiveup = c.kind === 'short_giveup' || c.short_giveup === true;
+    var title = isRebuy ? (slotShort(sid) + ' · 공매도 재매수 · ' + c.round + '회차')
+      : (isGiveup ? (slotShort(sid) + ' · 재매수 포기 · ' + c.round + '회차') : (slotShort(sid) + ' · 완료 · ' + c.round + '회차'));
+    var sub = isRebuy ? ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '공매도 ' + fmtDateTime(c.sell_at) + ' → 재매수')
+      : (isGiveup ? ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '재매수 포기 ' + fmtDateTime(c.sell_at))
+        : ((c.dry_run ? '모의 체결 · ' : '실전 체결 · ') + '매도 ' + fmtDateTime(c.sell_at)));
+    var body;
+    if (isRebuy) {
+      body =
+        kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
+        kv('매수 시각', fmtDateTime(c.buy_at)) +
+        kv('원래 평단(매수가)', fmtInt(c.buy_price) + '원') +
+        kv('공매도 매도가', fmtInt(c.sell_price) + '원') +
+        kv('재매수 가격', fmtInt(c.rebuy_price) + '원') +
+        kv('수량', fmtNum(c.qty, 8) + ' USDT') +
+        kv('공매도 수령', fmtWon(c.proceeds_krw)) +
+        kv('재매수 비용', fmtWon(c.cost_krw)) +
+        kv('원래 매입 원가', fmtWon(c.orig_cost_krw)) +
+        kv('수수료', fmtWon(c.fee_krw)) +
+        kv('조정 평단', fmtNum(c.adj_avg, 2) + '원 · 새 매도가 ' + fmtInt(c.new_sell_price) + '원') +
+        '<div class="kv"><span class="k">공매도 차익 (확정)</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
+        '<p class="form-note">재매수 체결로 확정된 공매도 차익입니다. 이 회차가 나중에 매도되면 그 손익은 원래 매입 원가 기준으로 따로 기록되므로 이중 계상되지 않습니다.</p>';
+    } else if (isGiveup) {
+      body =
+        kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
+        kv('매수 시각', fmtDateTime(c.buy_at)) +
+        kv('원래 평단(매수가)', fmtInt(c.buy_price) + '원') +
+        kv('공매도 매도가', fmtInt(c.sell_price) + '원') +
+        kv('재매수 목표', fmtInt(c.rebuy_price) + '원 (포기)') +
+        kv('수량', fmtNum(c.qty, 8) + ' USDT') +
+        kv('공매도 수령', fmtWon(c.proceeds_krw)) +
+        kv('원래 매입 원가', fmtWon(c.cost_krw)) +
+        kv('수수료', fmtWon(c.fee_krw)) +
+        '<div class="kv"><span class="k">확정 손실</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
+        '<p class="form-note">재매수 포기(손실 확정)로 기록된 손실입니다. 공매도 수령액 − 원래 매입 원가.</p>';
+    } else {
+      body =
         kv('전략', slotShort(sid) + ' · ' + slotNameOf(sid, c.slot_name || '')) +
         kv('매수 시각', fmtDateTime(c.buy_at)) +
         kv('매수 가격', fmtInt(c.buy_price) + '원') +
@@ -2804,8 +2915,9 @@ function renderDoneTab_(book, snap) {
         kv('수수료', fmtWon(c.fee_krw)) +
         (num(c.short_total) > 0 ? kv('공매도 평단 조정', '−' + fmtInt(c.short_total) + '원 (' + fmtInt(c.short_count || 0) + '회)') : '') +
         '<div class="kv"><span class="k">확정 손익</span><span class="v ' + pnlClass(c.pnl_krw) + '">' + fmtSignedWon(c.pnl_krw) + ' (' + fmtPct(c.pnl_pct) + ')</span></div>' +
-      '</div>'
-    );
+        (num(c.short_count) > 0 ? '<p class="form-note">이미 공매도 재매수 차익은 재매수 체결 때 따로 확정 기록됐어요. 이 매도 손익은 원래 매입 원가 기준이라 이중 계상되지 않습니다.</p>' : '');
+    }
+    openSheet(sheetHead(title, sub) + '<div class="kv-list">' + body + '</div>');
   }
 
   /* ---------- 전략 설정 및 실행 시트 ---------- */
@@ -2948,10 +3060,10 @@ function renderDoneTab_(book, snap) {
         '<div class="cfg-field">' +
           '<span class="cfg-label">자동 기능</span>' +
           '<label class="cfg-check"><input type="checkbox" id="cfgAutoRecenter"' + (d.autoRecenter ? ' checked' : '') + '><span>보유 0회차일 때 기준가 자동 상향 (현재가가 기준가 + 매수 간격 이상 오를 때)</span></label>' +
-          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수되면 자동 공매도 (제일 위 회차 매도 → 실제 수령액으로 제일 밑 새 회차 매수, 연쇄)</span></label>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수 후 자동 공매도 — 막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정)</span></label>' +
         '</div>' +
         '<div class="cfg-field">' +
-          '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택 · 무한 롤링 규칙에서는 미사용)</label>' +
+          '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택 · fx-ledger형 공매도는 매수 간격을 사용해 참고값으로만 저장)</label>' +
           '<input id="cfgShortStep" type="number" inputmode="numeric" min="1" step="1" placeholder="비우면 매수 간격과 같게" value="' + esc(d.shortStep === '' || d.shortStep === null || d.shortStep === undefined ? '' : d.shortStep) + '">' +
         '</div>' +
         '<div class="cfg-preview" id="cfgPreview" aria-live="polite"></div>' +
@@ -3155,8 +3267,8 @@ function renderDoneTab_(book, snap) {
         : '자동 기준가 상향: 꺼짐') + '</div>');
     parts.push('<div class="lines">' +
       (f.autoShort
-        ? '전량 매수 시 자동 공매도: 켜짐 — 제일 위 회차를 최우선 매수호가에 매도 → 실제 매도 수령액으로 기존 최저 매수선 − ' + fmtInt(f.buy || 0) + '원에 새 회차 매수 (연쇄 롤링, 손실은 확정 손익에 그대로 기록; 수령액이 5,000원 미만이면 중단)'
-        : '전량 매수 시 자동 공매도: 꺼짐') + '</div>');
+        ? '전량 매수 후 자동 공매도: 켜짐 — 막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정) · 재매수 목표 = 공매도가 − ' + fmtInt(f.buy || 0) + '원(매수 간격)'
+        : '전량 매수 후 자동 공매도: 꺼짐') + '</div>');
     pv.innerHTML = parts.join('');
     var startBtn = $('cfgStartBtn');
     if (startBtn && !startBtn.disabled) startBtn.textContent = isIncrease ? '저장 · 회차 추가' : '실행 시작';
@@ -3396,7 +3508,7 @@ function renderDoneTab_(book, snap) {
     var heldSlots = slots.filter(function (s) { return s.state === 'holding'; });
     var heldRows = active.filter(function (a) { return !a.short; });
     var shortActive = active.some(function (a) { return !!a.short; }) ||
-      slots.some(function (s) { return s.state === 'short_open' || s.state === 'short_selling'; });
+      slots.some(function (s) { return s.state === 'short_open' || s.state === 'short_selling' || s.state === 'short_pending'; });
     var cancelBuys = 0, cancelSells = 0;
     slots.forEach(function (s) {
       var hasBuy = (typeof s.has_buy_order === 'boolean') ? s.has_buy_order : (s.state === 'buying');
@@ -3809,6 +3921,118 @@ function renderDoneTab_(book, snap) {
     }).catch(function (err) {
       if (btn) { btn.disabled = false; btn.textContent = '리스플릿 실행'; }
       showRsError(postErrorMessage(null, err));
+    });
+  }
+
+  /* ---------- [v10 fx-ledger형] 재매수 포기 (손실 확정) ---------- */
+  var giveupSheetCtx = null;
+  function giveupTarget(slot, round) {
+    var ent = strategyById(slot);
+    var list = ent ? (ent.active || []) : activeListFor('all');
+    var a = null;
+    list.forEach(function (x) { if (!a && num(x.round) === num(round) && slotOf(x) === slot && x.short_state === 'short_pending') a = x; });
+    if (!a) list.forEach(function (x) { if (!a && num(x.round) === num(round) && x.short_state === 'short_pending') a = x; });
+    return a;
+  }
+  function giveupServerReady() {
+    if (isDemo || !sync.url) return true;      // 데모: 미리보기만 확인
+    return !!serverGiveupSupported;
+  }
+  function showGuError(msg) {
+    var el = $('guError');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+  function openGiveupSheet(slotId, round) {
+    var slot = normalizeSlotId(slotId) || 's1';
+    var a = giveupTarget(slot, round);
+    if (!a) { toast('공매도 진행중(재매수 대기)인 회차를 찾을 수 없어요'); return; }
+    sheetSlot = slot;
+    var sp = num(a.short_price) || num(a.short_sell_price);
+    var target = num(a.rebuy_price) || num(a.short_rebuy_target);
+    var qty = num(a.short_qty || a.qty);
+    var per = isNum(a.est_profit_per_unit) ? num(a.est_profit_per_unit) : (sp - target);
+    var est = isNum(a.est_profit_krw) ? num(a.est_profit_krw) : per * qty;
+    var openPnl = isNum(a.pnl_krw) ? num(a.pnl_krw) : (isNum(a.pending_loss_krw) ? num(a.pending_loss_krw) : null);
+    var remembered = readRememberedSecret();
+    var guSummary =
+      '<div class="k">' + esc(slotShort(slot)) + ' · ' + esc(a.round) + '회차 · 공매도 진행중</div>' +
+      '<div class="big">공매도 ' + fmtInt(sp) + '원 → 재매수 목표 ' + fmtInt(target) + '원</div>' +
+      '<div class="lines">공매도 수량 ' + fmtNum(qty, 8) + ' USDT · 예상 환차익 ' + fmtSignedWon(est) + ' (' + (per >= 0 ? '+' : '') + fmtInt(per) + '원/USDT)</div>' +
+      '<div class="lines">지금 포기하면 확정 손익: <b class="' + pnlClass(openPnl) + '">' + (openPnl === null ? '—' : fmtSignedWon(openPnl)) + '</b> (공매도 수령 − 원래 매입 원가)</div>' +
+      '<div class="cfg-warn">⚠️ 재매수 체결을 기다리면 공매도 차익이 확정되고 평단·매도선이 같이 낮아집니다. 포기는 그 차익을 놓치고 지금 손실을 확정합니다.</div>' +
+      (giveupServerReady() ? '' : '<div class="cfg-warn">⚠️ 현황 서버(Apps Script)가 재매수 포기를 지원하지 않는 버전이에요. 새 apps-script.gs 로 다시 배포해야 실행할 수 있어요.</div>');
+    var html =
+      sheetHead('재매수 포기 (손실 확정)', '미체결 재매수 주문을 취소하고 지금 공매도한 가격으로 손실을 확정합니다. 되돌릴 수 없어요.') +
+      '<div class="cfg-form">' +
+        '<div class="cfg-field">' +
+          '<span class="cfg-label">대상 회차</span>' +
+          '<div class="cfg-preview" id="guTarget"></div>' +
+        '</div>' +
+        '<div class="cfg-field">' +
+          '<label class="cfg-label" for="guSecret">실행 인증 키 (SYNC_SECRET)</label>' +
+          '<input id="guSecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="봇 .env 의 SYNC_SECRET 과 같은 값">' +
+          '<label class="cfg-check"><input type="checkbox" id="guRemember"' + (remembered ? ' checked' : '') + '><span>이 기기 브라우저에만 기억</span></label>' +
+        '</div>' +
+        '<p class="inline-warn" id="guError" hidden></p>' +
+        '<div class="cfg-actions" id="guActions">' +
+          '<button type="button" class="btn subtle btn-cancel" data-action="close-sheet">돌아가기</button>' +
+          '<button type="button" class="btn danger" id="guRunBtn"' + (giveupServerReady() ? '' : ' disabled') + '>재매수 포기 (손실 확정)</button>' +
+        '</div>' +
+        '<p class="form-note">실행 인증 키는 이 화면의 요청 본문으로만 전송되고 URL·링크·저장소에 남지 않아요.</p>' +
+      '</div>';
+    openSheet(html);
+    if ($('guTarget')) $('guTarget').innerHTML = guSummary;
+    var secEl = $('guSecret');
+    if (secEl && remembered) secEl.value = remembered;
+    $('guRunBtn').addEventListener('click', submitGiveup);
+    giveupSheetCtx = { slot: slot, round: a.round, a: a };
+  }
+  function submitGiveup() {
+    if (!giveupSheetCtx) return;
+    var f = { slot: giveupSheetCtx.slot,
+              secret: $('guSecret') ? String($('guSecret').value || '').trim() : '',
+              remember: $('guRemember') ? !!$('guRemember').checked : false };
+    if (isDemo) {
+      closeSheet();
+      toast('데모 미리보기예요 — [설정] 탭에서 현황 서버를 연결하면 실제로 재매수 포기 명령을 보냅니다.');
+      return;
+    }
+    if (!sync.url) { showGuError('먼저 [설정] 탭에서 구글 시트 현황 서버를 연결해 주세요.'); return; }
+    if (!giveupServerReady()) { showGuError('현황 서버(Apps Script)가 재매수 포기를 지원하지 않는 버전이에요. 새 apps-script.gs 로 다시 배포해야 실행할 수 있어요.'); return; }
+    if (!f.secret) { showGuError('실행 인증 키(SYNC_SECRET)를 입력해 주세요.'); if ($('guSecret')) $('guSecret').focus(); return; }
+    var a = giveupSheetCtx.a;
+    var ent = strategyById(f.slot);
+    var cfg = remoteConfigs[f.slot];
+    var live = ent ? (ent.dry_run !== true && ent.mode !== 'dry_run') : (cfg ? cfg.dry_run === false : false);
+    if (live) {
+      var sp = a ? (num(a.short_price) || num(a.short_sell_price)) : 0;
+      var target = a ? (num(a.rebuy_price) || num(a.short_rebuy_target)) : 0;
+      var openPnl = (a && isNum(a.pnl_krw)) ? num(a.pnl_krw) : null;
+      var lines = [
+        slotShort(f.slot) + ' ' + (a ? a.round : '') + '회차 재매수 포기(손실 확정)를 실행할까요?',
+        '· 실제 코인원 계정의 미체결 재매수 주문(' + fmtInt(target) + '원)을 취소합니다.',
+        '· 공매도 ' + fmtInt(sp) + '원으로 손실을 확정합니다' + (openPnl !== null ? ' — 확정 손익 ' + fmtSignedWon(openPnl) : '') + '.',
+        '· 확정 후에는 되돌릴 수 없어요.'
+      ];
+      if (typeof window.confirm === 'function' && !window.confirm(lines.join('\n'))) return;
+    }
+    showGuError('');
+    var btn = $('guRunBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '재매수 포기 보내는 중…'; }
+    postStrategyConfig({ secret: f.secret, action: 'short_giveup', slot: f.slot }).then(function (data) {
+      if (btn) { btn.disabled = false; btn.textContent = '재매수 포기 (손실 확정)'; }
+      if (!data.ok) { showGuError(postErrorMessage(data)); return; }
+      if (f.remember) writeRememberedSecret(f.secret); else writeRememberedSecret('');
+      setRemoteConfigsFromResponse(data);
+      closeSheet();
+      toast(slotShort(f.slot) + ' 재매수 포기를 보냈어요 · 봇이 다음 확인 때 재매수 주문을 취소하고 손실을 확정해요');
+      renderAll();
+      setTimeout(function () { refreshAll(false); }, 800);
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '재매수 포기 (손실 확정)'; }
+      showGuError(postErrorMessage(null, err));
     });
   }
 
@@ -4319,6 +4543,9 @@ function renderDoneTab_(book, snap) {
     $('doneTo').addEventListener('change', function () { state.doneTo = this.value || state.doneTo; renderDoneStats(); });
 
     $('activeList').addEventListener('click', function (ev) {
+      // [v10] 재매수 포기 (손실 확정) 버튼 — 행 상세 시트를 열지 않고 확인 시트를 띄운다
+      var gb = ev.target && ev.target.closest ? ev.target.closest('[data-giveup-open]') : null;
+      if (gb) { openGiveupSheet(gb.getAttribute('data-giveup-slot'), gb.getAttribute('data-giveup-round')); return; }
       var row = ev.target && ev.target.closest ? ev.target.closest('[data-kind="active"]') : null;
       if (row) openActiveDetail(row.getAttribute('data-slot'), row.getAttribute('data-round'));
     });
@@ -4331,6 +4558,8 @@ function renderDoneTab_(book, snap) {
 
     $('sheetBackdrop').addEventListener('click', closeSheet);
     $('sheet').addEventListener('click', function (ev) {
+      var g2 = ev.target && ev.target.closest ? ev.target.closest('[data-giveup-open]') : null;
+      if (g2) { openGiveupSheet(g2.getAttribute('data-giveup-slot'), g2.getAttribute('data-giveup-round')); return; }
       var t = ev.target && ev.target.closest ? ev.target.closest('[data-action="close-sheet"]') : null;
       if (t) closeSheet();
     });
