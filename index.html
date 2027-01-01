@@ -2723,8 +2723,8 @@ function renderDoneTab_(book, snap) {
           kv('수수료율', fmtNum(strat.fee_rate_pct, 3) + '%'),
           kv('봇 조회 주기', num(strat.poll_interval_sec) > 0 ? fmtNum(strat.poll_interval_sec, 1) + '초' : '—'),
           kv('자동 기준가 상향', strat.auto_recenter === false ? '끔' : '켬 (보유 0회차 · 기준가+매수 간격 이상 상승 시)'),
-          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정))'),
-          kv('공매도 재매수 간격', strat.auto_short_on_full === false ? '—' : '공매도가 − ' + fmtNum(strat.buy_step_krw, 0) + '원 (매수 간격) · 체결 시 공매도 차익은 완료 탭에 확정 기록'),
+          kv('전량 매수 시 자동 공매도', strat.auto_short_on_full === false ? '끔' : '켬 (맨 아래 회차 매수 체결 또는 재매수 체결 즉시 현재가로 제일 위 회차 공매도(손실 미확정) → 설정 간격 아래 재매수 → 평단·매도선을 같이 낮춤 (반등으로 맨 아래 회차 매도 시 일반 투자 복귀 · 포기 시에만 손실 확정))'),
+          kv('공매도 재매수 간격', strat.auto_short_on_full === false ? '—' : '공매도가 − ' + fmtNum(strat.buy_step_krw, 0) + '원 (매수 간격) · 재매수 체결 시 공매도 차익은 원가에서 차감(완료 탭에는 최종 매도 한 줄로 기록)'),
           kv('누적 공매도 차익 (원가 차감)', fmtSignedWon(num(strat.short_profit_total_krw)) + ' · 재매수 ' + fmtInt(num(strat.short_rebuy_count)) + '회' + (num(strat.short_giveup_count) > 0 ? ' · 포기 ' + fmtInt(num(strat.short_giveup_count)) + '회 (' + fmtSignedWon(num(strat.short_giveup_loss_krw)) + ')' : '') + ' · 완료 탭에는 최종 매도 한 줄로 기록')
         ].join('');
       } else if (cfg) {
@@ -3044,7 +3044,7 @@ function renderDoneTab_(book, snap) {
         '<div class="cfg-field">' +
           '<span class="cfg-label">자동 기능</span>' +
           '<label class="cfg-check"><input type="checkbox" id="cfgAutoRecenter"' + (d.autoRecenter ? ' checked' : '') + '><span>보유 0회차일 때 기준가 자동 상향 (현재가가 기준가 + 매수 간격 이상 오를 때)</span></label>' +
-          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수 후 자동 공매도 — 막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정)</span></label>' +
+          '<label class="cfg-check"><input type="checkbox" id="cfgAutoShort"' + (d.autoShort ? ' checked' : '') + '><span>전량 매수 후 자동 공매도 — 맨 아래 회차 매수 체결 또는 재매수 체결 즉시 현재가로 제일 위 회차 공매도(손실 미확정) → 설정 간격 아래 재매수 → 평단·매도선을 같이 낮춤 (반등으로 맨 아래 회차 매도 시 일반 투자 복귀 · 포기 시에만 손실 확정)</span></label>' +
         '</div>' +
         '<div class="cfg-field">' +
           '<label class="cfg-label" for="cfgShortStep">공매도 재매수 간격 (원, 선택 · fx-ledger형 공매도는 매수 간격을 사용해 참고값으로만 저장)</label>' +
@@ -3251,7 +3251,7 @@ function renderDoneTab_(book, snap) {
         : '자동 기준가 상향: 꺼짐') + '</div>');
     parts.push('<div class="lines">' +
       (f.autoShort
-        ? '전량 매수 후 자동 공매도: 켜짐 — 막회차 매수 후 추가 하락 시 최고가 회차를 공매도(손실 미확정) → 재매수 체결 시 평단·매도선을 같이 낮춤 (포기 시에만 손실 확정) · 재매수 목표 = 공매도가 − ' + fmtInt(f.buy || 0) + '원(매수 간격)'
+        ? '전량 매수 후 자동 공매도: 켜짐 — 맨 아래 회차 매수 체결 또는 재매수 체결 즉시 현재가로 제일 위 회차 공매도(손실 미확정) → 설정 간격 아래 재매수 → 평단·매도선을 같이 낮춤 (반등으로 맨 아래 회차 매도 시 일반 투자 복귀 · 포기 시에만 손실 확정) · 재매수 목표 = 공매도가 − ' + fmtInt(f.buy || 0) + '원(매수 간격)'
         : '전량 매수 후 자동 공매도: 꺼짐') + '</div>');
     pv.innerHTML = parts.join('');
     var startBtn = $('cfgStartBtn');
